@@ -45,7 +45,7 @@ type HexColor = string; // '#RRGGBB'
 
 interface Shirt {
   id: string; // UUID v4 generado en el cliente
-  name: string; // 1..24 caracteres, sin espacios al inicio/fin
+  name: string; // 1..24 puntos de código Unicode, sin espacios al inicio/fin
   angle: number; // entero, 0..359
   textColor: HexColor; // color del texto/avatar de los jugadores
   colors: HexColor[]; // longitud 1..3
@@ -236,7 +236,7 @@ admin de la sala."
 Layout de arriba hacia abajo (si excede el alto, scrollea solo esta vista):
 
 1. Preview grande en tiempo real, con el texto de muestra "10" en `textColor`.
-2. Nombre (input de texto, 1 a 24 caracteres, contador).
+2. Nombre (input de texto, 1 a 24 puntos de código Unicode, contador).
 3. Ángulo: slider 0–359 sincronizado con input numérico.
 4. Color de texto (`<input type="color">` + hex editable).
 5. Colores de camiseta: lista de 1 a 3 selectores; botón "Agregar color"

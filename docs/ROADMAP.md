@@ -47,19 +47,21 @@ Cada chunk termina con verificaciones, diff revisado, resumen y pendientes expl�
 
 **Salida:** baseline revisado, PostgreSQL decidido y trabajo local preservado. El proveedor y los backups quedan como decisiones de producción pendientes. El usuario indicó que los chunks se commitean y pushean directamente a `main`, salvo que se acuerde una rama para una tarea puntual.
 
-### 1. Ratificar contrato API y política de publicación
+### 1. Ratificar contrato API y política de publicación — listo; commit/push pendiente
 
-- Revisar y aprobar `docs/API.md` antes de codificar.
-- Cerrar formato de fecha, DTOs, códigos de error, validación de IDs, paginación y regla Unicode para nombres.
-- Como la publicación es anónima, acordar mitigación mínima de abuso (límites de requests y tamaño; rate limiting apropiado al despliegue) sin agregar cuentas/moderación completa fuera del alcance.
+- [x] Definir `createdAt` como epoch-ms, DTO de creación sin campos asignados por el servidor, UUID canónico y paginación positiva (default page 1, pageSize 20, máximo 1000).
+- [x] Definir nombres de 1–24 puntos de código Unicode, rechazando espacios al borde.
+- [x] Para publicación anónima: máximo 20 intentos POST/IP/hora, body máximo 2 KiB y `429` con `Retry-After`; contador temporal no persistido ni logueado. Iniciar con una instancia y mover el límite a un componente compartido antes de escalar.
+- [x] Registrar códigos de error, incluido `413` para body excesivo y `429` para límite excedido, en `docs/API.md`.
 
-**Salida:** contrato y política de abuso sin decisiones ambiguas que afecten datos o compatibilidad.
+**Salida:** contrato de API y mitigación inicial de abuso aprobados. Los handlers, adaptador HTTP y pruebas que deben cumplirlo son el chunk 2.
 
 ### 2. Completar HTTP con el repositorio en memoria
 
 - Implementar `DELETE /shirts/{id}` y validación de `X-Owner-Token`.
-- Alinear GET/POST con el contrato: `createdAt`, DTO de creación, campos desconocidos/prohibidos, paginación y mapeo de errores.
-- Agregar pruebas `httptest` para éxito, validaciones, errores y protección del token.
+- Alinear GET/POST con el contrato: `createdAt`, DTO de creación, campos desconocidos/prohibidos, paginación, nombres Unicode y mapeo de errores.
+- Aplicar body máximo 2 KiB y límite de 20 POST/IP/hora con `413`/`429` y `Retry-After`.
+- Agregar pruebas `httptest` para éxito, validaciones, errores, rate limit y protección del token.
 - Mantener el repositorio en memoria para pruebas rápidas.
 
 **Verificación:** `go test ./...`; frontend `npm test` y `npm run typecheck` si cambia el cliente HTTP.

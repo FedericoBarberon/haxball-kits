@@ -10,7 +10,7 @@ Este es el contrato objetivo entre la extensión y el servicio de comunidad. La 
 - IDs: UUID canónico en minúsculas, generado por el cliente. Una camiseta mantiene el mismo ID en el almacenamiento local y en la comunidad.
 - `createdAt`: epoch en milisegundos (entero), asignado por el servidor al publicar. Las camisetas se listan por `createdAt` descendente.
 - La representación pública de `Shirt` contiene únicamente `id`, `name`, `angle`, `textColor`, `colors` y `createdAt`. Nunca incluye el token ni su hash.
-- Nombre: 1 a 24 caracteres, sin espacios al inicio o al final, como en la validación del cliente. La métrica exacta para longitudes Unicode debe acordarse y probarse en ambos lenguajes antes del release.
+- Nombre: de 1 a 24 puntos de código Unicode, sin espacios al inicio o al final. No contar grafemas visuales: eso requeriría una regla y dependencias adicionales.
 - Colores: `#RRGGBB`; el servidor valida y normaliza a minúsculas al guardar.
 
 ## Endpoints
@@ -53,6 +53,8 @@ El cliente envía `id`, `name`, `angle`, `textColor` y `colors`. No envía `crea
 - El servidor asigna `createdAt`, valida el payload y guarda solo el hash del token de propietario.
 - Campos prohibidos o desconocidos se rechazan con `400`; no se confía en valores enviados por el cliente para campos asignados por el servidor.
 - Un ID ya publicado devuelve `409`.
+- El cuerpo máximo es 2 KiB; excederlo devuelve `413`.
+- Límite inicial: 20 intentos `POST` por IP por hora; al excederlo, `429` con `Retry-After` y `{ "error": "..." }`. Usar la IP entregada por el host/proxy confiable, no un `X-Forwarded-For` arbitrario del cliente. Mantener el contador temporal en memoria, no persistir ni registrar IPs; empezar con una instancia. Si se escala a varias instancias, mover el límite al edge o a un contador compartido antes de hacerlo.
 
 ### `DELETE /shirts/{id}`
 
@@ -85,6 +87,7 @@ Todos los errores con cuerpo usan `Content-Type: application/json` y la forma `{
 - El handler actual acepta `pageSize=0` y `json.Unmarshal` ignora campos desconocidos; ambos comportamientos difieren del contrato objetivo.
 - El servidor de `backend/main.go` usa repositorio en memoria, origen CORS fijo de Vite y no permite `X-Owner-Token` en CORS.
 - El manifest solo declara permisos de host para Haxball, no para el API.
-- El backend recorta silenciosamente el nombre y cuenta bytes UTF-8; el cliente rechaza espacios al borde y valida con la longitud de string de JavaScript. Acordar y probar una regla común para nombres, especialmente con caracteres fuera de ASCII.
+- El backend recorta silenciosamente el nombre y cuenta bytes UTF-8; el cliente rechaza espacios al borde y cuenta unidades UTF-16. Ambas implementaciones deben migrar a rechazar espacios al borde y contar puntos de código Unicode según este contrato.
+- El POST todavía no aplica el límite acordado de 20 intentos/IP/hora ni el límite de body de 2 KiB; son parte del chunk de implementación HTTP.
 
 Estas diferencias son trabajo pendiente, no comportamiento garantizado del contrato.
