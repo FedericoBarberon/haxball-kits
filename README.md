@@ -56,6 +56,6 @@ El servidor actual es solo para desarrollo. Usa datos volátiles en memoria y va
 2. Acordar un chunk con alcance y resultado verificable.
 3. Añadir o actualizar pruebas junto al cambio.
 4. Ejecutar las verificaciones de la capa afectada, revisar el diff y documentar riesgos o pruebas manuales pendientes.
-5. Al completar el chunk, crear un commit solo con sus archivos y hacer push a `main`; no incluir cambios ajenos. Si conviene usar una rama para una tarea puntual, sugerirlo y acordarlo antes.
+5. Al completar el chunk, abrir una rama desde `main`, commitear solo sus archivos, pushear la rama y abrir una PR contra `main`. No incluir cambios ajenos ni mergear la PR; el usuario la revisa y la mergea. Tras el merge, sincronizar `main` antes del próximo chunk.
 
 No incluir secretos, tokens ni credenciales en Git. Las variables `VITE_*` se empaquetan en el cliente y son públicas.
