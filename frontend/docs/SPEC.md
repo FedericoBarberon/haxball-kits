@@ -21,6 +21,7 @@ Las reglas de arquitectura, stack y convenciones están en
 - Favoritos (propias y de la comunidad).
 - Aplicar una camiseta a Red o Blue en el juego.
 - Dos implementaciones intercambiables del servicio de comunidad: mock y http.
+- Backend real de comunidad, persistente y desplegable para producción; su contrato compartido está en `../../docs/API.md`.
 
 **Fuera de alcance (no implementar):**
 
@@ -30,7 +31,7 @@ Las reglas de arquitectura, stack y convenciones están en
 - `/colors <team> clear` y cualquier otro comando de Haxball.
 - Sincronización entre dispositivos.
 - Content scripts, background/service worker, side panel, páginas de opciones.
-- El backend real.
+- Funciones de comunidad fuera del contrato API: cuentas, moderación, búsqueda avanzada u otras funciones sociales.
 
 ## 3. Dominio
 
@@ -165,14 +166,10 @@ Se elige en `composition.ts` con `VITE_COMMUNITY_BACKEND=mock|http` (por defecto
   simulada de 300 a 600 ms, `ownerToken` generado igual que lo haría el backend,
   y mismas reglas de error que el http (por ejemplo `NOT_FOUND` o token inválido
   al borrar).
-- `HttpCommunityService`: base URL desde `VITE_API_BASE_URL`. Contrato propuesto
-  (el backend todavía no existe y se ajustará a esto):
-  - `GET /shirts?page=1&pageSize=12` → `200 { items: Shirt[], total: number }`,
-    orden por `createdAt` descendente.
-  - `POST /shirts` con body `Shirt` → `201 { ownerToken: string }`.
-  - `DELETE /shirts/:id` con header `X-Owner-Token` → `204`.
-  - Errores: `{ error: string }` con el status correspondiente. Traducir a
-    `AppError`.
+- `HttpCommunityService`: base URL desde `VITE_API_BASE_URL`. El contrato
+  compartido de `GET /shirts`, `POST /shirts` y `DELETE /shirts/:id` está en
+  `../../docs/API.md`. El cliente debe enviar el DTO de creación sin `createdAt`
+  y traducir errores HTTP a `AppError`.
 
 Sin usuarios, el `ownerToken` es lo que evita que cualquiera borre camisetas
 ajenas.
@@ -355,8 +352,9 @@ comando y devuelve `{ ok: true }`. `composition.ts` lo elige cuando
 
 ## 9. Etapas de implementación
 
-Una etapa por vez; al terminar cada una correr typecheck, tests y build, y
-resumir.
+Una etapa por vez; al terminar cada una correr las verificaciones de la capa
+modificada (`npm run typecheck`, `npm test` y build para frontend; `go test ./...`
+para backend), y resumir.
 
 1. **Base**: scaffolding Vite + React + TS, tokens, layout 500×600 con header y
    pestañas vacías, `strings.ts`, `manifest.json`. Verificar que carga como
@@ -375,6 +373,10 @@ resumir.
 7. **Juego**: `ChromeGameBridge` y prueba manual en Haxball. Listar todos los
    `TODO(verify)`.
 8. **Pulido**: accesibilidad, textos, revisión de estados de error.
+9. **Backend real y release**: implementar el contrato de `../../docs/API.md` con
+   almacenamiento persistente, configuración por entorno y pruebas de integración;
+   validar permisos/CORS según el cliente, HTTPS, backups y el flujo publicado
+   antes de habilitar el backend para producción.
 
 ## 10. Supuestos y decisiones abiertas
 
@@ -398,8 +400,8 @@ cierra al usuario, se cambia acá):
 - `npm run typecheck`, `npm test` y `npm run build` pasan sin errores ni
   warnings nuevos.
 - La UI funciona en `npm run dev` con el mock, sin extensión ni backend.
-- Cambiar `VITE_COMMUNITY_BACKEND` entre `mock` y `http` no requiere ningún otro
-  cambio de código.
+- Cambiar `VITE_COMMUNITY_BACKEND` entre `mock` y `http` no requiere cambios de
+  código fuera de configuración; el modo HTTP cumple el contrato de `../../docs/API.md`.
 - Ningún componente de `ui/` importa de `infrastructure/`, y `domain/` no
   importa nada de React, `window` ni `chrome`.
 - El popup mide exactamente 500 × 600 y solo scrollea el área de la grilla (o la
@@ -409,4 +411,8 @@ cierra al usuario, se cambia acá):
 - La preview de la vista Crear se actualiza al instante con cada cambio.
 - Borrar una camiseta propia la quita de favoritos y de la comunidad (si estaba
   publicada), verificado con tests.
-- El manifest declara solo `scripting` y el host de `haxball.com`.
+- El manifest declara solo el permiso `scripting` y los hosts necesarios para
+  Haxball y el API del entorno distribuido; no declara hosts de desarrollo en
+  el paquete de producción.
+- La extensión publicada puede listar, publicar y borrar camisetas con el
+  backend persistente, sin filtrar tokens y respetando el contrato de `../../docs/API.md`.

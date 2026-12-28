@@ -1,32 +1,31 @@
-# React + TypeScript + Vite
+# Haxball Kits — frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Cliente React/TypeScript de la extensión de Chrome. La especificación funcional está en [`docs/SPEC.md`](docs/SPEC.md); las reglas compartidas del repo están en [`../AGENTS.md`](../AGENTS.md) y el contrato HTTP en [`../docs/API.md`](../docs/API.md).
 
-Currently, two official plugins are available:
+## Desarrollo
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+npm ci
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Por defecto se usa `MockCommunityService`, sin backend. Para el adaptador HTTP, configurar `VITE_COMMUNITY_BACKEND=http` y `VITE_API_BASE_URL`; ver [`.env.example`](.env.example). Las variables `VITE_*` quedan visibles en el bundle: no guardar secretos ahí.
+
+## Checks
+
+```sh
+npm test
+npm run typecheck
+npm run lint
+npm run build
+```
+
+`npm run build` genera `dist/`. El directorio `dist` está versionado en este repo; revisar el diff antes de conservar cambios generados.
+
+## Cargar en Chrome
+
+1. Ejecutar el build.
+2. Abrir `chrome://extensions` y habilitar modo desarrollador.
+3. Seleccionar **Cargar descomprimida** y elegir `dist/`.
+
+El envío del comando dentro del juego debe validarse manualmente en Haxball; un test de mocks no confirma que la UI real del juego acepte los eventos simulados.

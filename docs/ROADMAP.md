@@ -1,0 +1,127 @@
+# Haxball Kits — roadmap hasta producción
+
+Este documento guarda el plan de trabajo acordado para poder retomarlo en otra sesión. No implica que las decisiones de infraestructura estén aprobadas ni que los chunks ya estén implementados.
+
+## Objetivo
+
+Lanzar la extensión de Chrome con una comunidad respaldada por un backend real, persistente y desplegado. Prioridades: correctitud, legibilidad, cambios revisables y evitar abstracciones o infraestructura innecesarias.
+
+## Estado y cuidado del árbol de trabajo
+
+- El frontend funciona con el servicio mock; el backend Go actual todavía usa almacenamiento en memoria.
+- Diferencias conocidas de API están anotadas en [`API.md`](API.md): falta DELETE HTTP, el formato de `createdAt` difiere, el adaptador de publicación envía campos de más y CORS/hosts no están preparados para producción.
+- PostgreSQL está confirmado como la base de datos de producción; el proveedor de despliegue sigue abierto.
+- Antes de retomar, ejecutar `git status` y revisar el trabajo local. El usuario confirmó que la eliminación de `backend/docs/TEST_SPEC.md` es intencional; `backend/main.go` es código de prueba y debe permanecer sin seguimiento; `backend/internal/httpapi/create_shirt.go` y `create_shirt_test.go` deben permanecer sin commit hasta el chunk que los complete. También hay documentación de workflow creada sin seguimiento. **No descartar ni sobrescribir esos cambios sin autorización.**
+
+## Decisiones de infraestructura pendientes
+
+### Base de datos
+
+- **Decisión confirmada: PostgreSQL.** Implementar un esquema pequeño detrás de la interfaz de repositorio existente, sin ORM salvo que aparezca una necesidad concreta.
+- SQLite queda descartada para el alcance actual; no mantener dos implementaciones persistentes en paralelo.
+
+### Despliegue gratuito investigado
+
+Investigación de fuentes oficiales a fecha **2026-12-28**. Los límites pueden cambiar; verificar de nuevo antes de crear recursos.
+
+- **Railway Free:** candidato Docker más directo: plan de $0 con $5 mensuales de uso, Postgres disponible, volumen de 0,5 GB; los servicios duermen con inactividad y se detienen al agotar el crédito. Adecuado para staging/uso de baja frecuencia si se aceptan pausas; no es una garantía de disponibilidad continua. [Free plan](https://docs.railway.com/pricing/free-plan), [volúmenes](https://docs.railway.com/volumes).
+- **Neon Free:** PostgreSQL administrado con 1 GB de almacenamiento por proyecto, 100 CU-hours y 5 GB de transferencia; compute scale-to-zero tras 5 minutos. Requiere alojar la API en otro proveedor. [Pricing](https://neon.tech/pricing).
+- **Cloud Run:** cuota gratuita request-based que incluye hasta 2 millones de solicitudes al mes, sujeta a cuotas y región; requiere controlar facturación y servicios auxiliares. Su filesystem es efímero, por lo que no usar SQLite local ahí. [Pricing](https://cloud.google.com/run/pricing), [container runtime](https://docs.cloud.google.com/run/docs/container-contract).
+- **Oracle Always Free VM:** puede alojar Docker y almacenamiento persistente, pero aumenta sustancialmente la operación (actualizaciones, seguridad, backups y monitoreo) y está sujeta a disponibilidad/capacidad regional. [FAQ](https://www.oracle.com/cloud/free/faq/).
+- **Render Free:** no recomendado para producción por su propia documentación; filesystem efímero y PostgreSQL Free que expira a los 30 días. [Free instances](https://render.com/docs/free).
+
+SQLite puede ser adecuado para un sitio de poco tráfico, pero solo con almacenamiento persistente, un proceso/host coordinando la DB y una política de backups. SQLite permite muchas lecturas, pero un solo escritor a la vez. [SQLite: usos apropiados](https://sqlite.org/whentouse.html), [WAL](https://www.sqlite.org/wal.html).
+
+**Proveedor todavía no decidido:** Railway es candidato para el contenedor y PostgreSQL. El usuario decidirá más adelante si acepta sus pausas/cold starts; reevaluar en el chunk 7. La estrategia de backups debe quedar definida antes de producción. Publicar en Chrome Web Store además requiere una tarifa única de registro de desarrollador; [documentación oficial](https://developer.chrome.com/docs/webstore/register).
+
+## Chunks
+
+Cada chunk termina con verificaciones, diff revisado, resumen y pendientes explícitos; luego se crea un commit que contiene solo los cambios del chunk y se hace push a `main`. No incluir cambios locales ajenos. Si una tarea amerita una rama aparte, sugerirlo antes y esperar confirmación. Si el remoto no está configurado o el alcance del commit es dudoso, detenerse y consultar. No descartar trabajo preexistente.
+
+### 0. Revisar baseline y confirmar decisiones — listo; commit/push pendiente
+
+- [x] Revisar `git status` y preservar los cambios locales existentes.
+- [x] Confirmar PostgreSQL como única base de datos persistente.
+- [x] Dejar la elección del proveedor y la tolerancia a pausas/cold starts para el chunk 7.
+- [x] Confirmar que la eliminación de `backend/docs/TEST_SPEC.md` es intencional y que `backend/main.go` y los dos archivos `httpapi` quedan sin commit hasta trabajarlos.
+
+**Salida:** baseline revisado, PostgreSQL decidido y trabajo local preservado. El proveedor y los backups quedan como decisiones de producción pendientes. El usuario indicó que los chunks se commitean y pushean directamente a `main`, salvo que se acuerde una rama para una tarea puntual.
+
+### 1. Ratificar contrato API y política de publicación
+
+- Revisar y aprobar `docs/API.md` antes de codificar.
+- Cerrar formato de fecha, DTOs, códigos de error, validación de IDs, paginación y regla Unicode para nombres.
+- Como la publicación es anónima, acordar mitigación mínima de abuso (límites de requests y tamaño; rate limiting apropiado al despliegue) sin agregar cuentas/moderación completa fuera del alcance.
+
+**Salida:** contrato y política de abuso sin decisiones ambiguas que afecten datos o compatibilidad.
+
+### 2. Completar HTTP con el repositorio en memoria
+
+- Implementar `DELETE /shirts/{id}` y validación de `X-Owner-Token`.
+- Alinear GET/POST con el contrato: `createdAt`, DTO de creación, campos desconocidos/prohibidos, paginación y mapeo de errores.
+- Agregar pruebas `httptest` para éxito, validaciones, errores y protección del token.
+- Mantener el repositorio en memoria para pruebas rápidas.
+
+**Verificación:** `go test ./...`; frontend `npm test` y `npm run typecheck` si cambia el cliente HTTP.
+
+**Salida:** GET, POST y DELETE conformes al contrato, verificados sin una DB externa.
+
+### 3. Implementar persistencia
+
+- Implementar solo la alternativa de DB elegida, detrás de la interfaz actual.
+- Agregar esquema/migraciones versionadas, unicidad de ID, orden/paginación y manejo de errores.
+- Reutilizar la suite de contrato para la implementación persistente y agregar tests de integración reproducibles.
+
+**Verificación:** `go test ./...` más integración con la DB elegida; sin dependencia de datos externos de producción.
+
+**Salida:** los datos sobreviven reinicios y cumplen el contrato del repositorio.
+
+### 4. Configuración de producción y Docker local
+
+- Añadir Dockerfile de producción y Compose local para API + DB, si la DB seleccionada lo necesita.
+- Sacar direcciones, puerto y CORS hardcodeados; leer configuración/secretos de entorno y validar al iniciar.
+- Agregar mínimos operativos: límite de body, timeouts HTTP, cierre ordenado y health check. No agregar capas de infraestructura no requeridas.
+- Actualizar `.env.example` y documentación sin incluir secretos reales.
+
+**Salida:** entorno local reproducible con contenedor y datos persistentes.
+
+### 5. Integrar frontend, extensión y API
+
+- Hacer que el adaptador HTTP emita el DTO acordado y traduzca errores por categoría.
+- Configurar el host del API desplegado en el manifest del paquete de producción, no hosts locales.
+- Configurar CORS para los clientes web de desarrollo y probar por separado las peticiones desde la extensión publicada.
+- Verificar list/create/delete, persistencia tras reinicio y que no se filtran tokens/hashes.
+
+**Verificación:** frontend `npm test`, `npm run typecheck`, `npm run lint`, build con cuidado porque `frontend/dist/` está versionado; prueba manual en Chrome.
+
+**Salida:** flujo frontend → API funciona desde el popup real.
+
+### 6. CI mínima
+
+- Workflow de GitHub Actions con tests/typecheck/lint del frontend y `go test`/`gofmt` del backend.
+- Agregar integración con DB solo de forma reproducible y útil; no desplegar desde CI todavía.
+
+**Salida:** los cambios que rompen una capa se detectan automáticamente.
+
+### 7. Deploy a staging
+
+- Crear primero entorno de staging en el proveedor elegido.
+- Configurar URL HTTPS, variables secretas, orígenes, host permissions y esquema.
+- Probar build de contenedor, health check, smoke tests de los tres endpoints, reinicio/redeploy y límites del free tier.
+- Confirmar gasto/uso real y comportamiento de cold starts; no asumir que el servicio queda siempre disponible por ser $0.
+
+**Salida:** staging funcional y costo/limitaciones observados.
+
+### 8. Checklist de release y producción
+
+- Hacer y restaurar un backup de prueba; definir quién y cómo recupera datos.
+- Confirmar mitigación mínima contra spam y límites de almacenamiento/requests.
+- Revisar logs sin credenciales, alertas de disponibilidad/consumo y respuesta ante DB caída.
+- Probar manualmente `/colors` en Haxball; el envío sintético no se considera validado solo por tests.
+- Preparar paquete y publicación Chrome Web Store; aceptar conscientemente límites del hosting gratuito o aprobar costo para disponibilidad superior.
+
+**Salida:** release solo después de comprobar los flujos críticos y aceptar los riesgos residuales.
+
+## Cómo retomar
+
+Al abrir otra sesión, indicar: “Leé `AGENTS.md`, `docs/ROADMAP.md` y `docs/API.md`; revisá el estado de Git y retomemos el próximo chunk pendiente sin descartar cambios locales”. El primer paso sigue siendo el chunk 0.
