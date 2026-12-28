@@ -17,7 +17,7 @@
 
 Trabajar en chunks revisables: un resultado observable por chunk, alcance y exclusiones explícitos, pruebas del comportamiento afectado y resumen del diff. No combinar una feature con limpieza general. Antes de editar, revisar `git status` y preservar cambios que no sean parte de la tarea. No delegar trabajo a subagentes salvo que el usuario lo pida.
 
-Al completar cada chunk: correr las verificaciones, revisar y resumir el diff, crear un commit con solo los archivos de ese chunk y hacer push a `main`. No incluir cambios preexistentes o ajenos. Si una tarea amerita una rama aparte, sugerirlo antes y esperar confirmación. Si no hay remoto configurado o el alcance del commit no está claro, detenerse y consultar. Si las verificaciones fallan, no marcar el chunk como completo ni commitear/pushear hasta resolverlo o acordar explícitamente una excepción.
+Al completar cada chunk: correr las verificaciones, revisar y resumir el diff, crear una rama desde `main`, hacer commit solo de los archivos del chunk, pushear esa rama y abrir una PR contra `main`. No incluir cambios preexistentes o ajenos y no mergear la PR: el usuario la revisa y la mergea. Tras el merge, sincronizar `main` antes de iniciar el siguiente chunk. Si una tarea amerita otra estrategia, sugerirla antes. Si no se puede crear la PR con las herramientas disponibles, no afirmar que está abierta: pushear la rama y entregar el enlace de comparación para crearla. Si el remoto, el alcance del commit o el estado de la rama no están claros, detenerse y consultar. Si las verificaciones fallan, no marcar el chunk como completo ni commitear/pushear hasta resolverlo o acordar explícitamente una excepción.
 
 ## Arquitectura
 

@@ -36,18 +36,18 @@ SQLite puede ser adecuado para un sitio de poco tráfico, pero solo con almacena
 
 ## Chunks
 
-Cada chunk termina con verificaciones, diff revisado, resumen y pendientes explícitos; luego se crea un commit que contiene solo los cambios del chunk y se hace push a `main`. No incluir cambios locales ajenos. Si una tarea amerita una rama aparte, sugerirlo antes y esperar confirmación. Si el remoto no está configurado o el alcance del commit es dudoso, detenerse y consultar. No descartar trabajo preexistente.
+Cada chunk termina con verificaciones, diff revisado, resumen y pendientes explícitos; luego se crea una rama desde `main`, se hace commit solo de los cambios del chunk, se pushea la rama y se abre una PR contra `main`. No incluir cambios locales ajenos ni mergear la PR: el usuario la revisa y la mergea. Tras el merge, sincronizar `main` antes del siguiente chunk. Si no se puede crear la PR con las herramientas disponibles, no afirmar que está abierta: pushear la rama y entregar el enlace de comparación. Si el remoto o el alcance del commit no están claros, detenerse y consultar. No descartar trabajo preexistente.
 
-### 0. Revisar baseline y confirmar decisiones — listo; commit/push pendiente
+### 0. Revisar baseline y confirmar decisiones — completado (c4ad84c)
 
 - [x] Revisar `git status` y preservar los cambios locales existentes.
 - [x] Confirmar PostgreSQL como única base de datos persistente.
 - [x] Dejar la elección del proveedor y la tolerancia a pausas/cold starts para el chunk 7.
 - [x] Confirmar que la eliminación de `backend/docs/TEST_SPEC.md` es intencional y que `backend/main.go` y los dos archivos `httpapi` quedan sin commit hasta trabajarlos.
 
-**Salida:** baseline revisado, PostgreSQL decidido y trabajo local preservado. El proveedor y los backups quedan como decisiones de producción pendientes. El usuario indicó que los chunks se commitean y pushean directamente a `main`, salvo que se acuerde una rama para una tarea puntual.
+**Salida:** baseline revisado, PostgreSQL decidido y trabajo local preservado. El proveedor y los backups quedan como decisiones de producción pendientes.
 
-### 1. Ratificar contrato API y política de publicación — listo; commit/push pendiente
+### 1. Ratificar contrato API y política de publicación — completado (96c8d16)
 
 - [x] Definir `createdAt` como epoch-ms, DTO de creación sin campos asignados por el servidor, UUID canónico y paginación positiva (default page 1, pageSize 20, máximo 1000).
 - [x] Definir nombres de 1–24 puntos de código Unicode, rechazando espacios al borde.
