@@ -8,10 +8,10 @@ Lanzar la extensión de Chrome con una comunidad respaldada por un backend real,
 
 ## Estado y cuidado del árbol de trabajo
 
-- El frontend funciona con el servicio mock; el backend Go usa almacenamiento en memoria, apto solo para desarrollo/pruebas.
-- Diferencias conocidas de API están anotadas en [`API.md`](API.md): el adaptador de publicación envía campos de más y CORS/hosts no están preparados para producción.
+- El frontend funciona con el servicio mock. El backend tiene repositorios en memoria y PostgreSQL; el proceso local aún usa memoria y es apto solo para desarrollo hasta el wiring/configuración del chunk 4.
+- Diferencias conocidas de API están anotadas en [`API.md`](API.md): el entrypoint todavía no conecta PostgreSQL ni DELETE, el adaptador de publicación envía campos de más y CORS/hosts no están preparados para producción.
 - PostgreSQL está confirmado como la base de datos de producción; el proveedor de despliegue sigue abierto.
-- Antes de retomar, ejecutar `git status` y revisar el trabajo local. El usuario confirmó que la eliminación de `backend/docs/TEST_SPEC.md` es intencional y que `backend/main.go` es código de prueba que debe permanecer sin seguimiento. Los archivos locales `backend/internal/httpapi/create_shirt.go` y `create_shirt_test.go` se incorporan al chunk 2. **No descartar ni sobrescribir otros cambios locales sin autorización.**
+- Antes de retomar, ejecutar `git status` y revisar el trabajo local. El usuario confirmó que la eliminación de `backend/docs/TEST_SPEC.md` es intencional. `backend/main.go` es un entrypoint local sin seguimiento por ahora; el usuario autorizó completarlo e incorporarlo cuando sea necesario para integrar el servidor. **No descartar ni sobrescribir otros cambios locales sin autorización.**
 
 ## Decisiones de infraestructura pendientes
 
@@ -69,15 +69,16 @@ Cada chunk termina con verificaciones, diff revisado, resumen y pendientes expl�
 
 **Salida:** GET, POST y DELETE conformes al contrato en el router reusable, verificados sin una DB externa. No implica configuración de producción ni verificación de navegador.
 
-### 3. Implementar persistencia
+### 3. Implementar persistencia — verificado localmente, PR pendiente
 
-- Implementar solo la alternativa de DB elegida, detrás de la interfaz actual.
-- Agregar esquema/migraciones versionadas, unicidad de ID, orden/paginación y manejo de errores.
-- Reutilizar la suite de contrato para la implementación persistente y agregar tests de integración reproducibles.
+- [x] Implementar el repositorio PostgreSQL con pgx/v5 detrás de `ShirtRepository`.
+- [x] Agregar tabla, unicidad de ID, constraints, índice de orden/paginación y migraciones SQL versionadas con historial transaccional.
+- [x] Reutilizar la suite de contrato y agregar pruebas de migración idempotente y persistencia entre conexiones, aisladas por esquema.
+- [x] Ejecutar las pruebas de integración con `TEST_DATABASE_URL` contra PostgreSQL real.
 
-**Verificación:** `go test ./...` más integración con la DB elegida; sin dependencia de datos externos de producción.
+**Verificación:** `TEST_DATABASE_URL=… go test -count=1 ./...` y `go vet ./...` pasaron con PostgreSQL 17 en Docker. No se guardó la URL/contraseña. No se modificó ni verificó el wiring del proceso local; corresponde al chunk 4.
 
-**Salida:** los datos sobreviven reinicios y cumplen el contrato del repositorio.
+**Salida:** el repositorio y las migraciones persisten los datos y cumplen el contrato. El chunk queda sin commit ni PR por indicación del usuario; retomarlo para revisión/PR cuando lo solicite.
 
 ### 4. Configuración de producción y Docker local
 

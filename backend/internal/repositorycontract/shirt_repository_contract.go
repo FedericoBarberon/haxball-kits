@@ -27,7 +27,7 @@ func RunShirtRepositoryContract(t *testing.T, newRepository RepositoryFactory) {
 		if err != nil {
 			t.Fatalf("Get() unexpected error: %v", err)
 		}
-		if !reflect.DeepEqual(got, want) {
+		if !shirtsEqual(got, want) {
 			t.Errorf("Get() = %#v, want %#v", got, want)
 		}
 	})
@@ -62,7 +62,7 @@ func RunShirtRepositoryContract(t *testing.T, newRepository RepositoryFactory) {
 		if err != nil {
 			t.Fatalf("Get() after duplicate unexpected error: %v", err)
 		}
-		if !reflect.DeepEqual(got, original) {
+		if !shirtsEqual(got, original) {
 			t.Errorf("Get() after duplicate = %#v, want %#v", got, original)
 		}
 	})
@@ -131,7 +131,7 @@ func RunShirtRepositoryContract(t *testing.T, newRepository RepositoryFactory) {
 		if err != nil {
 			t.Fatalf("Get(second) unexpected error: %v", err)
 		}
-		if !reflect.DeepEqual(got, second) {
+		if !shirtsEqual(got, second) {
 			t.Errorf("Get(second) = %#v, want %#v", got, second)
 		}
 	})
@@ -269,6 +269,7 @@ func RunShirtRepositoryContract(t *testing.T, newRepository RepositoryFactory) {
 	t.Run("list and get return copies", func(t *testing.T) {
 		repo := newRepository()
 		shirt := testShirt("shirt-1", "Classic", time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC))
+		want := shirt.Clone()
 		if err := repo.Create(shirt); err != nil {
 			t.Fatalf("Create() unexpected error: %v", err)
 		}
@@ -289,8 +290,8 @@ func RunShirtRepositoryContract(t *testing.T, newRepository RepositoryFactory) {
 		if err != nil {
 			t.Fatalf("Get() after mutation unexpected error: %v", err)
 		}
-		if !reflect.DeepEqual(stored, shirt) {
-			t.Errorf("stored shirt after returned slice mutations = %#v, want %#v", stored, shirt)
+		if !shirtsEqual(stored, want) {
+			t.Errorf("stored shirt after returned slice mutations = %#v, want %#v", stored, want)
 		}
 	})
 }
@@ -309,6 +310,16 @@ func testShirt(id, name string, createdAt time.Time) domain.Shirt {
 
 func testID(number int) string {
 	return "shirt-" + string(rune('0'+number))
+}
+
+func shirtsEqual(got, want domain.Shirt) bool {
+	return got.ID == want.ID &&
+		got.Name == want.Name &&
+		got.Angle == want.Angle &&
+		got.TextColor == want.TextColor &&
+		reflect.DeepEqual(got.Colors, want.Colors) &&
+		got.CreatedAt.Equal(want.CreatedAt) &&
+		got.OwnerTokenHash == want.OwnerTokenHash
 }
 
 func assertIDs(t *testing.T, shirts []domain.Shirt, want []string) {

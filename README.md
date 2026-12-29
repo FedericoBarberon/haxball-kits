@@ -4,12 +4,12 @@ Extensión de Chrome Manifest V3 para crear, guardar, compartir y aplicar config
 
 ## Estado
 
-El frontend permite trabajar con el servicio mock. Existe un backend Go en desarrollo, pero todavía no está listo para producción: el borrado HTTP está pendiente, la persistencia es en memoria y quedan diferencias con el contrato API. No desplegarlo públicamente hasta cerrar el checklist de [`docs/API.md`](docs/API.md).
+El frontend permite trabajar con el servicio mock. Los handlers y el router reusable del backend Go implementan GET/POST/DELETE y ya hay un repositorio PostgreSQL con migraciones. El entrypoint local todavía no usa ese router ni PostgreSQL; faltan wiring, configuración y despliegue. No desplegarlo públicamente hasta cerrar el checklist de [`docs/API.md`](docs/API.md).
 
 ## Estructura
 
 - `frontend/`: React, TypeScript, Vite, extensión Chrome y pruebas Vitest.
-- `backend/`: dominio, handlers HTTP, repositorio e implementación actual en memoria.
+- `backend/`: dominio, handlers HTTP y repositorios en memoria y PostgreSQL.
 - `frontend/docs/SPEC.md`: alcance y criterios funcionales/visuales del cliente.
 - `docs/API.md`: contrato objetivo compartido entre frontend y backend.
 - `docs/ROADMAP.md`: plan de chunks y decisiones pendientes hasta producción.
@@ -48,7 +48,9 @@ go test ./...
 go run .
 ```
 
-El servidor actual es solo para desarrollo. Usa datos volátiles en memoria y valores de CORS/origen fijos; no representa un despliegue de producción.
+Las pruebas de integración PostgreSQL se habilitan con `TEST_DATABASE_URL` apuntando a una base de pruebas donde el usuario pueda crear y borrar esquemas. Desde `backend/`, ejecutá `go test -count=1 -v ./internal/repository/postgres`. Cada prueba crea un esquema aislado y elimina únicamente ese esquema al terminar.
+
+El proceso local actual es solo para desarrollo: usa memoria y valores de CORS/origen fijos. El repositorio PostgreSQL todavía no está conectado al proceso; esa configuración queda para el chunk 4. No representa un despliegue de producción.
 
 ## Flujo de contribución
 

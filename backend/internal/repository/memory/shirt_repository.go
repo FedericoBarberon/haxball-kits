@@ -24,7 +24,11 @@ func (r *ShirtRepository) List(page, pageSize int) ([]domain.Shirt, error) {
 		return []domain.Shirt{}, nil
 	}
 
-	return slices.Clone(r.shirts[start:end]), nil
+	shirts := slices.Clone(r.shirts[start:end])
+	for i := range shirts {
+		shirts[i] = shirts[i].Clone()
+	}
+	return shirts, nil
 }
 
 func (r *ShirtRepository) Create(s domain.Shirt) error {
