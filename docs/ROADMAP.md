@@ -8,7 +8,7 @@ Lanzar la extensión de Chrome con una comunidad respaldada por un backend real,
 
 ## Estado y cuidado del árbol de trabajo
 
-- El frontend funciona con el servicio mock y con el adaptador HTTP integrado al backend local; el build de la extensión agrega a `host_permissions` el origen configurado en `VITE_API_BASE_URL`. El backend tiene repositorios en memoria y PostgreSQL; el entrypoint local usa PostgreSQL y el Compose de desarrollo quedó implementado en el chunk 4.
+- El frontend funciona con el servicio mock y con el adaptador HTTP integrado al backend local; el build de la extensión agrega a `host_permissions` el origen configurado en `VITE_API_BASE_URL`. El backend tiene repositorios en memoria y PostgreSQL; el entrypoint local usa PostgreSQL y el Compose de desarrollo quedó implementado en el chunk 4. GitHub Actions ejecuta las verificaciones del frontend y del backend con PostgreSQL 17.
 - Diferencias conocidas de API están anotadas en [`API.md`](API.md): el host HTTPS desplegado, los orígenes de la extensión publicada, el despliegue y los backups siguen pendientes.
 - PostgreSQL está confirmado como la base de datos de producción; el proveedor de despliegue sigue abierto.
 - Antes de retomar, ejecutar `git status` y revisar el trabajo local. El usuario confirmó que la eliminación de `backend/docs/TEST_SPEC.md` es intencional. El `backend/main.go` local se integró al chunk 4 con autorización del usuario. **No descartar ni sobrescribir otros cambios locales sin autorización.**
@@ -92,7 +92,7 @@ Cada chunk termina con verificaciones, diff revisado, resumen y pendientes expl�
 
 **Salida:** entorno local API + PostgreSQL reproducible con almacenamiento en volumen. No implica verificación del navegador, extensión publicada ni despliegue.
 
-### 5. Integrar frontend, extensión y API — PR #5 abierta
+### 5. Integrar frontend, extensión y API — completado (PR #5, merge 3f95335)
 
 - [x] Hacer que el adaptador HTTP emita el DTO acordado, normalice colores y traduzca errores por categoría; alinear el mock.
 - [x] Configurar el host del API en el manifest del paquete de producción a partir de `VITE_API_BASE_URL`, manteniendo solo Haxball en modo mock.
@@ -103,12 +103,15 @@ Cada chunk termina con verificaciones, diff revisado, resumen y pendientes expl�
 
 **Salida:** flujo frontend → API funciona desde el popup real local con PostgreSQL. Quedan para el deploy el host HTTPS real, el origen de la extensión publicada y las pruebas manuales en Haxball.
 
-### 6. CI mínima
+### 6. CI mínima — PR #6 abierta
 
-- Workflow de GitHub Actions con tests/typecheck/lint del frontend y `go test`/`gofmt` del backend.
-- Agregar integración con DB solo de forma reproducible y útil; no desplegar desde CI todavía.
+- [x] Agregar workflow de GitHub Actions con `npm test`, `npm run typecheck` y `npm run lint` del frontend.
+- [x] Ejecutar `gofmt` y `go test ./...` del backend en CI.
+- [x] Incluir PostgreSQL 17 como servicio efímero para correr las pruebas de integración con `TEST_DATABASE_URL`; sin deploy desde CI.
 
-**Salida:** los cambios que rompen una capa se detectan automáticamente.
+**Verificación:** el workflow `CI` de la PR #6 pasó en GitHub Actions (jobs Frontend y Backend, con PostgreSQL 17 efímero). En local también pasaron `npm ci`, `npm test`, `npm run typecheck`, `npm run lint`, `gofmt -l .`, `go test -count=1 ./...` y la suite de integración contra PostgreSQL.
+
+**Salida:** cada push a `main` y cada PR ejecutan las verificaciones de frontend y backend, incluidas las pruebas de integración aisladas con PostgreSQL.
 
 ### 7. Deploy a staging
 

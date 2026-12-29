@@ -62,6 +62,15 @@ Las pruebas de integración del repositorio se habilitan con `TEST_DATABASE_URL`
 
 El proceso local requiere `DATABASE_URL` y `CORS_ALLOWED_ORIGINS`; `HTTP_ADDR` es opcional y por defecto escucha solo en `127.0.0.1:3000`. Compose lo configura dentro del contenedor en `0.0.0.0:3000`, pero publica el puerto únicamente en loopback. Los valores de ejemplo son solo para desarrollo local, no para producción.
 
+## Integración continua
+
+GitHub Actions ejecuta en cada push a `main` y en cada PR:
+
+- Frontend: `npm ci`, `npm test`, `npm run typecheck` y `npm run lint` con Node.js 24.
+- Backend: `gofmt`, `go test -count=1 ./...` con Go según `backend/go.mod` y un servicio efímero PostgreSQL 17 para las pruebas de integración.
+
+La contraseña de PostgreSQL del workflow es solo para ese contenedor efímero; no se configura ningún deploy desde CI.
+
 ## Flujo de contribución
 
 1. Leer [`AGENTS.md`](AGENTS.md), la especificación relevante y el contrato API si el cambio toca ambos lados.

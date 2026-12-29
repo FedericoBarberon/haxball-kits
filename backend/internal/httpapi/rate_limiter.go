@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	publishRequestLimit      = 20
-	publishRequestWindow     = time.Hour
+	publishRequestLimit  = 20
+	publishRequestWindow = time.Hour
 	// maxTrackedPublishClients bounds limiter memory and fails closed for new IPs when full.
 	maxTrackedPublishClients = 4096
 )
