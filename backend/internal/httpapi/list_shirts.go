@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
-	"time"
 )
 
 const (
@@ -16,12 +15,12 @@ const (
 )
 
 type apiShirt struct {
-	ID        string    `json:"id"`
-	Name      string    `json:"name"`
-	Angle     int       `json:"angle"`
-	TextColor string    `json:"textColor"`
-	Colors    []string  `json:"colors"`
-	CreatedAt time.Time `json:"createdAt"`
+	ID        string   `json:"id"`
+	Name      string   `json:"name"`
+	Angle     int      `json:"angle"`
+	TextColor string   `json:"textColor"`
+	Colors    []string `json:"colors"`
+	CreatedAt int64    `json:"createdAt"`
 }
 
 func apiShirtFromShirt(shirt domain.Shirt) apiShirt {
@@ -31,7 +30,7 @@ func apiShirtFromShirt(shirt domain.Shirt) apiShirt {
 		Angle:     shirt.Angle,
 		TextColor: shirt.TextColor,
 		Colors:    shirt.Colors,
-		CreatedAt: shirt.CreatedAt.UTC(),
+		CreatedAt: shirt.CreatedAt.UnixMilli(),
 	}
 }
 
@@ -46,6 +45,7 @@ func (h *ShirtHandler) ListShirts(w http.ResponseWriter, r *http.Request) {
 
 	shirts, err := h.repo.List(page, pageSize)
 	if err != nil {
+		logInternalError("list shirts", err)
 		setResponse(w, http.StatusInternalServerError, newApiError("internal server error").toJSON())
 		return
 	}
@@ -57,6 +57,7 @@ func (h *ShirtHandler) ListShirts(w http.ResponseWriter, r *http.Request) {
 
 	total, err := h.repo.Total()
 	if err != nil {
+		logInternalError("count shirts", err)
 		setResponse(w, http.StatusInternalServerError, newApiError("internal server error").toJSON())
 		return
 	}
@@ -71,6 +72,7 @@ func (h *ShirtHandler) ListShirts(w http.ResponseWriter, r *http.Request) {
 
 	jsonShirts, err := json.Marshal(response)
 	if err != nil {
+		logInternalError("encode shirt list", err)
 		setResponse(w, http.StatusInternalServerError, newApiError("internal server error").toJSON())
 		return
 	}
@@ -86,7 +88,7 @@ func parseListParams(r *http.Request) (page int, pageSize int, apiErr *apiError)
 		return 0, 0, newApiError("invalid page param")
 	}
 
-	pageSize, valid = parseQueryParam(values, "pageSize", DEFAULT_PAGE_SIZE_PARAM, func(v int) bool { return v >= 0 })
+	pageSize, valid = parseQueryParam(values, "pageSize", DEFAULT_PAGE_SIZE_PARAM, func(v int) bool { return v > 0 })
 	if !valid {
 		return 0, 0, newApiError("invalid pageSize param")
 	}

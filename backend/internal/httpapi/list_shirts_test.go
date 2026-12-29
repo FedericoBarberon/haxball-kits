@@ -33,9 +33,6 @@ func (f *listShirtsFakeRepository) List(page, pageSize int) ([]domain.Shirt, err
 	if f.listErr != nil {
 		return nil, f.listErr
 	}
-	if pageSize == 0 {
-		return []domain.Shirt{}, nil
-	}
 	return f.items, nil
 }
 
@@ -110,14 +107,14 @@ func TestListShirts_ReturnsItemsAndTotal(t *testing.T) {
 
 	var body struct {
 		Items []struct {
-			ID             string    `json:"id"`
-			Name           string    `json:"name"`
-			Angle          int       `json:"angle"`
-			TextColor      string    `json:"textColor"`
-			Colors         []string  `json:"colors"`
-			CreatedAt      time.Time `json:"createdAt"`
-			OwnerToken     string    `json:"ownerToken"`
-			OwnerTokenHash string    `json:"ownerTokenHash"`
+			ID             string   `json:"id"`
+			Name           string   `json:"name"`
+			Angle          int      `json:"angle"`
+			TextColor      string   `json:"textColor"`
+			Colors         []string `json:"colors"`
+			CreatedAt      int64    `json:"createdAt"`
+			OwnerToken     string   `json:"ownerToken"`
+			OwnerTokenHash string   `json:"ownerTokenHash"`
 		} `json:"items"`
 		Total int `json:"total"`
 	}
@@ -138,10 +135,10 @@ func TestListShirts_ReturnsItemsAndTotal(t *testing.T) {
 	if body.Items[0].Name != "Second" || body.Items[1].Name != "First" {
 		t.Errorf("items names = %q, %q; want %q, %q", body.Items[0].Name, body.Items[1].Name, "Second", "First")
 	}
-	if body.Items[0].Angle != 45 || body.Items[0].TextColor != "#abcdef" || !reflect.DeepEqual(body.Items[0].Colors, []string{"#123456", "#fedcba"}) || !body.Items[0].CreatedAt.Equal(secondCreatedAt) {
+	if body.Items[0].Angle != 45 || body.Items[0].TextColor != "#abcdef" || !reflect.DeepEqual(body.Items[0].Colors, []string{"#123456", "#fedcba"}) || body.Items[0].CreatedAt != secondCreatedAt.UnixMilli() {
 		t.Errorf("first item API fields = %#v, want mapped public fields", body.Items[0])
 	}
-	if body.Items[1].Angle != 90 || body.Items[1].TextColor != "#654321" || !reflect.DeepEqual(body.Items[1].Colors, []string{"#abcdef"}) || !body.Items[1].CreatedAt.Equal(firstCreatedAt) {
+	if body.Items[1].Angle != 90 || body.Items[1].TextColor != "#654321" || !reflect.DeepEqual(body.Items[1].Colors, []string{"#abcdef"}) || body.Items[1].CreatedAt != firstCreatedAt.UnixMilli() {
 		t.Errorf("second item API fields = %#v, want mapped public fields", body.Items[1])
 	}
 	if body.Items[0].OwnerToken != "" || body.Items[0].OwnerTokenHash != "" {
@@ -226,35 +223,6 @@ func TestListShirts_UsesDefaultsForMissingParameters(t *testing.T) {
 	}
 }
 
-func TestListShirts_ZeroPageSizeReturnsEmptyItemsAndTotal(t *testing.T) {
-	repo := &listShirtsFakeRepository{items: []domain.Shirt{{ID: "must-not-be-returned"}}, total: 4}
-	handler := newListShirtsHandler(repo)
-	request := httptest.NewRequest(http.MethodGet, "/shirts?page=2&pageSize=0", nil)
-	response := httptest.NewRecorder()
-
-	handler.ListShirts(response, request)
-
-	if response.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
-	}
-	assertJSONContentType(t, response)
-
-	var body struct {
-		Items json.RawMessage `json:"items"`
-		Total int             `json:"total"`
-	}
-	decodeJSON(t, response, &body)
-	if string(body.Items) != "[]" {
-		t.Errorf("items = %s, want []", body.Items)
-	}
-	if body.Total != 4 {
-		t.Errorf("total = %d, want 4", body.Total)
-	}
-	if repo.totalCalls != 1 {
-		t.Errorf("Total() calls = %d, want 1", repo.totalCalls)
-	}
-}
-
 func TestListShirts_RejectsInvalidPage(t *testing.T) {
 	tests := []struct {
 		name string
@@ -289,6 +257,7 @@ func TestListShirts_RejectsInvalidPageSize(t *testing.T) {
 		name     string
 		pageSize string
 	}{
+		{name: "zero", pageSize: "0"},
 		{name: "negative", pageSize: "-1"},
 		{name: "non numeric", pageSize: "abc"},
 	}

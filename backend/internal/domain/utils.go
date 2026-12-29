@@ -1,5 +1,12 @@
 package domain
 
+import "uuid"
+
+func IsCanonicalUUID(value string) bool {
+	parsed, err := uuid.Parse(value)
+	return err == nil && parsed.String() == value
+}
+
 func isValidHex(s string) bool {
 	if len(s) != 7 || s[0] != '#' {
 		return false

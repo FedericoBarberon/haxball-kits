@@ -55,7 +55,8 @@ func TestNewShirt_ValidatesID(t *testing.T) {
 		id    string
 		valid bool
 	}{
-		{name: "valid UUID", id: validID, valid: true},
+		{name: "valid canonical UUID", id: validID, valid: true},
+		{name: "uppercase UUID", id: "550E8400-E29B-41D4-A716-446655440000", valid: false},
 		{name: "invalid UUID", id: "not-a-uuid", valid: false},
 	}
 
@@ -75,18 +76,22 @@ func TestNewShirt_ValidatesID(t *testing.T) {
 	}
 }
 
-func TestNewShirt_ValidatesNameLengthInBytes(t *testing.T) {
+func TestNewShirt_ValidatesNameLengthInUnicodeCodePoints(t *testing.T) {
 	tests := []struct {
 		name  string
 		value string
 		valid bool
 	}{
 		{name: "empty", value: "", valid: false},
-		{name: "one byte", value: "a", valid: true},
-		{name: "24 bytes", value: strings.Repeat("a", 24), valid: true},
-		{name: "25 bytes", value: strings.Repeat("a", 25), valid: false},
-		{name: "six emojis", value: strings.Repeat("😀", 6), valid: true},
-		{name: "seven emojis", value: strings.Repeat("😀", 7), valid: false},
+		{name: "one code point", value: "a", valid: true},
+		{name: "24 code points", value: strings.Repeat("a", 24), valid: true},
+		{name: "25 code points", value: strings.Repeat("a", 25), valid: false},
+		{name: "24 emoji code points", value: strings.Repeat("😀", 24), valid: true},
+		{name: "25 emoji code points", value: strings.Repeat("😀", 25), valid: false},
+		{name: "24 multibyte code points", value: strings.Repeat("á", 24), valid: true},
+		{name: "leading whitespace", value: " name", valid: false},
+		{name: "trailing whitespace", value: "name ", valid: false},
+		{name: "whitespace only", value: "  ", valid: false},
 	}
 
 	for _, tt := range tests {
