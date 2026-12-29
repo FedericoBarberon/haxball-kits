@@ -12,7 +12,11 @@ func (v ValidationError) Error() string {
 }
 
 func ErrNameTooLong(max int) *ValidationError {
-	return &ValidationError{Field: "name", Message: fmt.Sprintf("max %d bytes", max)}
+	return &ValidationError{Field: "name", Message: fmt.Sprintf("max %d Unicode code points", max)}
+}
+
+func ErrNameHasSurroundingWhitespace() *ValidationError {
+	return &ValidationError{Field: "name", Message: "name cannot have leading or trailing whitespace"}
 }
 
 func ErrInvalidID(id string) *ValidationError {

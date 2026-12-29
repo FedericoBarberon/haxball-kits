@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"uuid"
+	"unicode/utf8"
 )
 
 type Shirt struct {
@@ -58,11 +58,14 @@ func (s Shirt) Clone() Shirt {
 }
 
 func validateShirt(shirt Shirt) *ValidationError {
-	if len(shirt.Name) == 0 {
+	trimmedName := strings.TrimSpace(shirt.Name)
+	if trimmedName == "" {
 		return ErrEmptyName()
 	}
-
-	if len(shirt.Name) > MAX_NAME_LENGTH {
+	if trimmedName != shirt.Name {
+		return ErrNameHasSurroundingWhitespace()
+	}
+	if utf8.RuneCountInString(shirt.Name) > MAX_NAME_LENGTH {
 		return ErrNameTooLong(MAX_NAME_LENGTH)
 	}
 
@@ -84,7 +87,7 @@ func validateShirt(shirt Shirt) *ValidationError {
 		}
 	}
 
-	if _, err := uuid.Parse(shirt.ID); err != nil {
+	if !IsCanonicalUUID(shirt.ID) {
 		return ErrInvalidID(shirt.ID)
 	}
 

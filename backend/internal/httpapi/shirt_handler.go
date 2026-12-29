@@ -6,11 +6,17 @@ import (
 )
 
 type ShirtHandler struct {
-	repo     repository.ShirtRepository
-	now      func() time.Time
-	newToken func() string
+	repo               repository.ShirtRepository
+	now                func() time.Time
+	newToken           func() string
+	publishRateLimiter *publishRateLimiter
 }
 
 func NewShirtHandler(repo repository.ShirtRepository, now func() time.Time, newToken func() string) *ShirtHandler {
-	return &ShirtHandler{repo, now, newToken}
+	return &ShirtHandler{
+		repo:               repo,
+		now:                now,
+		newToken:           newToken,
+		publishRateLimiter: newPublishRateLimiter(now),
+	}
 }

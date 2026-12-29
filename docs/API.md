@@ -81,13 +81,9 @@ Todos los errores con cuerpo usan `Content-Type: application/json` y la forma `{
 
 ## Diferencias conocidas con la implementación
 
-- No hay handler ni ruta `DELETE /shirts/{id}`.
-- La lista del backend serializa `createdAt` como timestamp RFC3339; el frontend espera epoch en milisegundos.
-- El adaptador HTTP serializa el objeto `Shirt` completo al publicar, mientras el request del backend excluye `createdAt`. El adaptador debe enviar el DTO definido arriba.
-- El handler actual acepta `pageSize=0` y `json.Unmarshal` ignora campos desconocidos; ambos comportamientos difieren del contrato objetivo.
-- El servidor de `backend/main.go` usa repositorio en memoria, origen CORS fijo de Vite y no permite `X-Owner-Token` en CORS.
+- `internal/httpapi.NewRouter` registra GET, POST y DELETE y los handlers cumplen el contrato usando el repositorio en memoria. El límite usa `RemoteAddr` directamente y no confía en `X-Forwarded-For`; si se despliega detrás de un proxy, la extracción de IP confiable debe configurarse antes del deploy. El limiter mantiene hasta 4096 ventanas por proceso y rechaza con `429` IPs nuevas al saturarse; revisar ese límite antes de producción. La integración con el proceso/configuración HTTP principal (CORS explícito, host y timeouts) queda pendiente para el chunk 4; el `backend/main.go` local preexistente no se incluye en el cambio.
+- El adaptador HTTP del frontend todavía serializa el objeto `Shirt` completo al publicar; debe construir el DTO definido arriba en el chunk 5.
 - El manifest solo declara permisos de host para Haxball, no para el API.
-- El backend recorta silenciosamente el nombre y cuenta bytes UTF-8; el cliente rechaza espacios al borde y cuenta unidades UTF-16. Ambas implementaciones deben migrar a rechazar espacios al borde y contar puntos de código Unicode según este contrato.
-- El POST todavía no aplica el límite acordado de 20 intentos/IP/hora ni el límite de body de 2 KiB; son parte del chunk de implementación HTTP.
+- No se ha verificado el flujo del navegador ni de la extensión publicada; corresponde al chunk 5.
 
 Estas diferencias son trabajo pendiente, no comportamiento garantizado del contrato.

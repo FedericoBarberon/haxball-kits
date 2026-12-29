@@ -8,10 +8,10 @@ Lanzar la extensión de Chrome con una comunidad respaldada por un backend real,
 
 ## Estado y cuidado del árbol de trabajo
 
-- El frontend funciona con el servicio mock; el backend Go actual todavía usa almacenamiento en memoria.
-- Diferencias conocidas de API están anotadas en [`API.md`](API.md): falta DELETE HTTP, el formato de `createdAt` difiere, el adaptador de publicación envía campos de más y CORS/hosts no están preparados para producción.
+- El frontend funciona con el servicio mock; el backend Go usa almacenamiento en memoria, apto solo para desarrollo/pruebas.
+- Diferencias conocidas de API están anotadas en [`API.md`](API.md): el adaptador de publicación envía campos de más y CORS/hosts no están preparados para producción.
 - PostgreSQL está confirmado como la base de datos de producción; el proveedor de despliegue sigue abierto.
-- Antes de retomar, ejecutar `git status` y revisar el trabajo local. El usuario confirmó que la eliminación de `backend/docs/TEST_SPEC.md` es intencional; `backend/main.go` es código de prueba y debe permanecer sin seguimiento; `backend/internal/httpapi/create_shirt.go` y `create_shirt_test.go` deben permanecer sin commit hasta el chunk que los complete. También hay documentación de workflow creada sin seguimiento. **No descartar ni sobrescribir esos cambios sin autorización.**
+- Antes de retomar, ejecutar `git status` y revisar el trabajo local. El usuario confirmó que la eliminación de `backend/docs/TEST_SPEC.md` es intencional y que `backend/main.go` es código de prueba que debe permanecer sin seguimiento. Los archivos locales `backend/internal/httpapi/create_shirt.go` y `create_shirt_test.go` se incorporan al chunk 2. **No descartar ni sobrescribir otros cambios locales sin autorización.**
 
 ## Decisiones de infraestructura pendientes
 
@@ -58,15 +58,16 @@ Cada chunk termina con verificaciones, diff revisado, resumen y pendientes expl�
 
 ### 2. Completar HTTP con el repositorio en memoria
 
-- Implementar `DELETE /shirts/{id}` y validación de `X-Owner-Token`.
-- Alinear GET/POST con el contrato: `createdAt`, DTO de creación, campos desconocidos/prohibidos, paginación, nombres Unicode y mapeo de errores.
-- Aplicar body máximo 2 KiB y límite de 20 POST/IP/hora con `413`/`429` y `Retry-After`.
-- Agregar pruebas `httptest` para éxito, validaciones, errores, rate limit y protección del token.
-- Mantener el repositorio en memoria para pruebas rápidas.
+- [x] Implementar y registrar `DELETE /shirts/{id}` con validación de `X-Owner-Token`.
+- [x] Alinear GET/POST con el contrato: `createdAt`, DTO de creación, campos desconocidos/prohibidos, paginación, nombres Unicode y mapeo de errores.
+- [x] Aplicar body máximo 2 KiB y límite de 20 POST/IP/hora con `413`/`429` y `Retry-After`.
+- [x] Agregar pruebas `httptest` para éxito, validaciones, errores, rate limit y protección del token.
+- [x] Mantener el repositorio en memoria para pruebas rápidas.
+- [x] El router se expone desde `httpapi.NewRouter`; el proceso HTTP/CORS sigue pendiente y `backend/main.go` local se preserva fuera del commit.
 
-**Verificación:** `go test ./...`; frontend `npm test` y `npm run typecheck` si cambia el cliente HTTP.
+**Verificación:** `go test ./...` pasó. No cambió el cliente HTTP; no se ejecutaron pruebas del frontend.
 
-**Salida:** GET, POST y DELETE conformes al contrato, verificados sin una DB externa.
+**Salida:** GET, POST y DELETE conformes al contrato en el router reusable, verificados sin una DB externa. No implica configuración de producción ni verificación de navegador.
 
 ### 3. Implementar persistencia
 
