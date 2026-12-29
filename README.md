@@ -4,7 +4,7 @@ Extensión de Chrome Manifest V3 para crear, guardar, compartir y aplicar config
 
 ## Estado
 
-El frontend permite trabajar con el servicio mock. Los handlers y el router reusable del backend Go implementan GET/POST/DELETE y ya hay un repositorio PostgreSQL con migraciones. El entrypoint local todavía no usa ese router ni PostgreSQL; faltan wiring, configuración y despliegue. No desplegarlo públicamente hasta cerrar el checklist de [`docs/API.md`](docs/API.md).
+El frontend permite trabajar con el servicio mock. El backend Go implementa GET/POST/DELETE, usa PostgreSQL y tiene configuración por entorno más un Compose local. Todavía faltan la integración frontend/extensión, el despliegue y las verificaciones de producción. No desplegarlo públicamente hasta cerrar el checklist de [`docs/API.md`](docs/API.md).
 
 ## Estructura
 
@@ -42,15 +42,25 @@ El build genera `frontend/dist/`, que actualmente está versionado. Revisar `git
 
 ## Desarrollo del backend
 
+Verificaciones:
+
 ```sh
 cd backend
 go test ./...
-go run .
 ```
 
-Las pruebas de integración PostgreSQL se habilitan con `TEST_DATABASE_URL` apuntando a una base de pruebas donde el usuario pueda crear y borrar esquemas. Desde `backend/`, ejecutá `go test -count=1 -v ./internal/repository/postgres`. Cada prueba crea un esquema aislado y elimina únicamente ese esquema al terminar.
+Para levantar API + PostgreSQL localmente, desde la raíz del repo:
 
-El proceso local actual es solo para desarrollo: usa memoria y valores de CORS/origen fijos. El repositorio PostgreSQL todavía no está conectado al proceso; esa configuración queda para el chunk 4. No representa un despliegue de producción.
+```sh
+cp .env.example .env
+docker compose up --build
+```
+
+La API queda en `http://127.0.0.1:3000` y el health check en `/healthz`. Los datos de PostgreSQL persisten en un volumen Docker; `docker compose down` lo conserva. No usar `docker compose down -v` salvo que quieras borrar esos datos.
+
+Las pruebas de integración del repositorio se habilitan con `TEST_DATABASE_URL` apuntando a una base de pruebas donde el usuario pueda crear y borrar esquemas. Desde `backend/`, ejecutá `go test -count=1 -v ./internal/repository/postgres`. Cada prueba crea un esquema aislado y elimina únicamente ese esquema al terminar.
+
+El proceso local requiere `DATABASE_URL` y `CORS_ALLOWED_ORIGINS`; `HTTP_ADDR` es opcional y por defecto escucha solo en `127.0.0.1:3000`. Compose lo configura dentro del contenedor en `0.0.0.0:3000`, pero publica el puerto únicamente en loopback. Los valores de ejemplo son solo para desarrollo local, no para producción.
 
 ## Flujo de contribución
 

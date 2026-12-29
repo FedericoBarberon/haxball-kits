@@ -8,10 +8,10 @@ Lanzar la extensión de Chrome con una comunidad respaldada por un backend real,
 
 ## Estado y cuidado del árbol de trabajo
 
-- El frontend funciona con el servicio mock. El backend tiene repositorios en memoria y PostgreSQL; el proceso local aún usa memoria y es apto solo para desarrollo hasta el wiring/configuración del chunk 4.
-- Diferencias conocidas de API están anotadas en [`API.md`](API.md): el entrypoint todavía no conecta PostgreSQL ni DELETE, el adaptador de publicación envía campos de más y CORS/hosts no están preparados para producción.
+- El frontend funciona con el servicio mock. El backend tiene repositorios en memoria y PostgreSQL; el entrypoint local usa PostgreSQL y el Compose de desarrollo quedó implementado en el chunk 4.
+- Diferencias conocidas de API están anotadas en [`API.md`](API.md): el adaptador de publicación envía campos de más y CORS/hosts de producción, despliegue y backups siguen pendientes.
 - PostgreSQL está confirmado como la base de datos de producción; el proveedor de despliegue sigue abierto.
-- Antes de retomar, ejecutar `git status` y revisar el trabajo local. El usuario confirmó que la eliminación de `backend/docs/TEST_SPEC.md` es intencional. `backend/main.go` es un entrypoint local sin seguimiento por ahora; el usuario autorizó completarlo e incorporarlo cuando sea necesario para integrar el servidor. **No descartar ni sobrescribir otros cambios locales sin autorización.**
+- Antes de retomar, ejecutar `git status` y revisar el trabajo local. El usuario confirmó que la eliminación de `backend/docs/TEST_SPEC.md` es intencional. El `backend/main.go` local se integró al chunk 4 con autorización del usuario. **No descartar ni sobrescribir otros cambios locales sin autorización.**
 
 ## Decisiones de infraestructura pendientes
 
@@ -69,7 +69,7 @@ Cada chunk termina con verificaciones, diff revisado, resumen y pendientes expl�
 
 **Salida:** GET, POST y DELETE conformes al contrato en el router reusable, verificados sin una DB externa. No implica configuración de producción ni verificación de navegador.
 
-### 3. Implementar persistencia — PR #3 abierta
+### 3. Implementar persistencia — completado (PR #3, merge 76ca532)
 
 - [x] Implementar el repositorio PostgreSQL con pgx/v5 detrás de `ShirtRepository`.
 - [x] Agregar tabla, unicidad de ID, constraints, índice de orden/paginación y migraciones SQL versionadas con historial transaccional.
@@ -78,16 +78,19 @@ Cada chunk termina con verificaciones, diff revisado, resumen y pendientes expl�
 
 **Verificación:** `TEST_DATABASE_URL=… go test -count=1 ./...` y `go vet ./...` pasaron con PostgreSQL 17 en Docker. No se guardó la URL/contraseña. No se modificó ni verificó el wiring del proceso local; corresponde al chunk 4.
 
-**Salida:** el repositorio y las migraciones persisten los datos y cumplen el contrato. La PR #3 está abierta para revisión; después del merge, sincronizar `main` antes de iniciar el chunk 4.
+**Salida:** el repositorio y las migraciones persisten los datos y cumplen el contrato; la PR #3 se mergeó. `main` se sincronizó antes de iniciar el chunk 4.
 
-### 4. Configuración de producción y Docker local
+### 4. Configuración de producción y Docker local — verificado localmente
 
-- Añadir Dockerfile de producción y Compose local para API + DB, si la DB seleccionada lo necesita.
-- Sacar direcciones, puerto y CORS hardcodeados; leer configuración/secretos de entorno y validar al iniciar.
-- Agregar mínimos operativos: límite de body, timeouts HTTP, cierre ordenado y health check. No agregar capas de infraestructura no requeridas.
-- Actualizar `.env.example` y documentación sin incluir secretos reales.
+- [x] Añadir Dockerfile y Compose local para API + PostgreSQL con volumen persistente.
+- [x] Sacar direcciones, puerto y CORS hardcodeados; leer configuración del entorno y validarla al iniciar.
+- [x] Agregar timeouts HTTP, cierre ordenado y health check; mantener el límite de body ya existente.
+- [x] Actualizar `.env.example` y documentación sin credenciales reales.
+- [x] Construir/levantar Compose y probar salud, preflight CORS y los flujos GET/POST/DELETE.
 
-**Salida:** entorno local reproducible con contenedor y datos persistentes.
+**Verificación:** con `TEST_DATABASE_URL`, `go test -count=1 ./...` y `go vet ./...` pasaron; `docker compose --env-file .env.example config` es válido. El usuario levantó Compose porque el agente no tiene permiso al socket Docker. Smoke HTTP: `/healthz` `204`, `GET /shirts` `200`, preflight CORS `204` con headers requeridos, `POST` `201`, `DELETE` `204` y el registro desaparece del listado. El volumen PostgreSQL es nombrado y no se probó `down -v`.
+
+**Salida:** entorno local API + PostgreSQL reproducible con almacenamiento en volumen. No implica verificación del navegador, extensión publicada ni despliegue.
 
 ### 5. Integrar frontend, extensión y API
 

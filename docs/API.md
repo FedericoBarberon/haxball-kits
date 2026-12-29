@@ -81,7 +81,7 @@ Todos los errores con cuerpo usan `Content-Type: application/json` y la forma `{
 
 ## Diferencias conocidas con la implementación
 
-- `internal/httpapi.NewRouter` registra GET, POST y DELETE y los handlers cumplen el contrato. Hay repositorios en memoria y PostgreSQL, pero el entrypoint local aún usa un mux propio con GET/POST, memoria y CORS fijo; conectar `NewRouter` y PostgreSQL queda para el chunk 4. El límite usa `RemoteAddr` directamente y no confía en `X-Forwarded-For`; si se despliega detrás de un proxy, la extracción de IP confiable debe configurarse antes del deploy. El limiter mantiene hasta 4096 ventanas por proceso y rechaza con `429` IPs nuevas al saturarse; revisar ese límite antes de producción. También quedan pendientes CORS explícito, host y timeouts.
+- `internal/httpapi.NewRouter` registra GET, POST y DELETE y el entrypoint lo conecta al repositorio PostgreSQL. `DATABASE_URL`, `HTTP_ADDR` y `CORS_ALLOWED_ORIGINS` se validan al iniciar; CORS no acepta comodines. El límite usa `RemoteAddr` directamente y no confía en `X-Forwarded-For`; si se despliega detrás de un proxy, la extracción de IP confiable debe configurarse antes del deploy. El limiter mantiene hasta 4096 ventanas por proceso y rechaza con `429` IPs nuevas al saturarse; revisar ese límite antes de producción. HTTPS, host externo, orígenes de la extensión publicada y backups/despliegue siguen pendientes.
 - El adaptador HTTP del frontend todavía serializa el objeto `Shirt` completo al publicar; debe construir el DTO definido arriba en el chunk 5.
 - El manifest solo declara permisos de host para Haxball, no para el API.
 - No se ha verificado el flujo del navegador ni de la extensión publicada; corresponde al chunk 5.
