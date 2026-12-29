@@ -69,7 +69,7 @@ Cada chunk termina con verificaciones, diff revisado, resumen y pendientes expl�
 
 **Salida:** GET, POST y DELETE conformes al contrato en el router reusable, verificados sin una DB externa. No implica configuración de producción ni verificación de navegador.
 
-### 3. Implementar persistencia — verificado localmente, PR pendiente
+### 3. Implementar persistencia — PR #3 abierta
 
 - [x] Implementar el repositorio PostgreSQL con pgx/v5 detrás de `ShirtRepository`.
 - [x] Agregar tabla, unicidad de ID, constraints, índice de orden/paginación y migraciones SQL versionadas con historial transaccional.
@@ -78,7 +78,7 @@ Cada chunk termina con verificaciones, diff revisado, resumen y pendientes expl�
 
 **Verificación:** `TEST_DATABASE_URL=… go test -count=1 ./...` y `go vet ./...` pasaron con PostgreSQL 17 en Docker. No se guardó la URL/contraseña. No se modificó ni verificó el wiring del proceso local; corresponde al chunk 4.
 
-**Salida:** el repositorio y las migraciones persisten los datos y cumplen el contrato. El chunk queda sin commit ni PR por indicación del usuario; retomarlo para revisión/PR cuando lo solicite.
+**Salida:** el repositorio y las migraciones persisten los datos y cumplen el contrato. La PR #3 está abierta para revisión; después del merge, sincronizar `main` antes de iniciar el chunk 4.
 
 ### 4. Configuración de producción y Docker local
 
