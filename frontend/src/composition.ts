@@ -5,13 +5,20 @@ import { ChromeGameBridge, hasChromeScripting } from './infrastructure/game/chro
 import { ConsoleGameBridge } from './infrastructure/game/consoleGameBridge'
 import { LocalStorageFavoritesRepository, LocalStorageShirtRepository } from './infrastructure/storage/localStorageRepositories'
 
-const community = import.meta.env.VITE_COMMUNITY_BACKEND === 'http'
-  ? new HttpCommunityService(import.meta.env.VITE_API_BASE_URL ?? '')
-  : new MockCommunityService()
+function createCommunityService() {
+  if (import.meta.env.VITE_COMMUNITY_BACKEND?.trim() !== 'http') {
+    return new MockCommunityService()
+  }
+  const baseUrl = import.meta.env.VITE_API_BASE_URL?.trim()
+  if (!baseUrl) {
+    throw new Error('VITE_API_BASE_URL is required when VITE_COMMUNITY_BACKEND=http.')
+  }
+  return new HttpCommunityService(baseUrl)
+}
 
 export const dependencies: ShirtUseCaseDependencies = {
   shirts: new LocalStorageShirtRepository(),
   favorites: new LocalStorageFavoritesRepository(),
-  community,
+  community: createCommunityService(),
   game: hasChromeScripting() ? new ChromeGameBridge() : new ConsoleGameBridge(),
 }

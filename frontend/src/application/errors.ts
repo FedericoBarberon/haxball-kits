@@ -1,8 +1,12 @@
 export type AppErrorCode =
   | 'INVALID_INPUT'
   | 'INVALID_STATE'
+  | 'UNAUTHORIZED'
+  | 'FORBIDDEN'
   | 'NETWORK'
   | 'NOT_FOUND'
+  | 'CONFLICT'
+  | 'RATE_LIMITED'
   | 'STORAGE'
   | 'GAME'
 

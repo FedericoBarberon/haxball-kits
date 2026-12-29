@@ -8,8 +8,8 @@ Lanzar la extensión de Chrome con una comunidad respaldada por un backend real,
 
 ## Estado y cuidado del árbol de trabajo
 
-- El frontend funciona con el servicio mock. El backend tiene repositorios en memoria y PostgreSQL; el entrypoint local usa PostgreSQL y el Compose de desarrollo quedó implementado en el chunk 4.
-- Diferencias conocidas de API están anotadas en [`API.md`](API.md): el adaptador de publicación envía campos de más y CORS/hosts de producción, despliegue y backups siguen pendientes.
+- El frontend funciona con el servicio mock y con el adaptador HTTP integrado al backend local; el build de la extensión agrega a `host_permissions` el origen configurado en `VITE_API_BASE_URL`. El backend tiene repositorios en memoria y PostgreSQL; el entrypoint local usa PostgreSQL y el Compose de desarrollo quedó implementado en el chunk 4.
+- Diferencias conocidas de API están anotadas en [`API.md`](API.md): el host HTTPS desplegado, los orígenes de la extensión publicada, el despliegue y los backups siguen pendientes.
 - PostgreSQL está confirmado como la base de datos de producción; el proveedor de despliegue sigue abierto.
 - Antes de retomar, ejecutar `git status` y revisar el trabajo local. El usuario confirmó que la eliminación de `backend/docs/TEST_SPEC.md` es intencional. El `backend/main.go` local se integró al chunk 4 con autorización del usuario. **No descartar ni sobrescribir otros cambios locales sin autorización.**
 
@@ -80,7 +80,7 @@ Cada chunk termina con verificaciones, diff revisado, resumen y pendientes expl�
 
 **Salida:** el repositorio y las migraciones persisten los datos y cumplen el contrato; la PR #3 se mergeó. `main` se sincronizó antes de iniciar el chunk 4.
 
-### 4. Configuración de producción y Docker local — verificado localmente
+### 4. Configuración de producción y Docker local — completado (PR #4, merge 1180556)
 
 - [x] Añadir Dockerfile y Compose local para API + PostgreSQL con volumen persistente.
 - [x] Sacar direcciones, puerto y CORS hardcodeados; leer configuración del entorno y validarla al iniciar.
@@ -92,16 +92,16 @@ Cada chunk termina con verificaciones, diff revisado, resumen y pendientes expl�
 
 **Salida:** entorno local API + PostgreSQL reproducible con almacenamiento en volumen. No implica verificación del navegador, extensión publicada ni despliegue.
 
-### 5. Integrar frontend, extensión y API
+### 5. Integrar frontend, extensión y API — PR #5 abierta
 
-- Hacer que el adaptador HTTP emita el DTO acordado y traduzca errores por categoría.
-- Configurar el host del API desplegado en el manifest del paquete de producción, no hosts locales.
-- Configurar CORS para los clientes web de desarrollo y probar por separado las peticiones desde la extensión publicada.
-- Verificar list/create/delete, persistencia tras reinicio y que no se filtran tokens/hashes.
+- [x] Hacer que el adaptador HTTP emita el DTO acordado, normalice colores y traduzca errores por categoría; alinear el mock.
+- [x] Configurar el host del API en el manifest del paquete de producción a partir de `VITE_API_BASE_URL`, manteniendo solo Haxball en modo mock.
+- [x] Configurar CORS para los clientes web de desarrollo y verificar por separado las peticiones desde el popup real de la extensión.
+- [x] Verificar list/create/delete, persistencia tras reinicio de procesos API y que no se filtran tokens/hashes.
 
-**Verificación:** frontend `npm test`, `npm run typecheck`, `npm run lint`, build con cuidado porque `frontend/dist/` está versionado; prueba manual en Chrome.
+**Verificación:** frontend `npm test` (37 tests), `npm run typecheck`, `npm run lint` (solo warnings preexistentes), `npx tsc -b` y builds temporales con mock, API local y URL HTTPS de ejemplo revisando el `manifest.json` generado. `go test -count=1 ./...` y `go vet ./...` pasaron. Contra el stack Compose local se probó CORS desde Vite en desarrollo (GET/POST/DELETE en navegador), flujo real del popup en Chrome (crear/publicar/listar/borrar, sin token en DOM), persistencia con dos procesos API nuevos contra PostgreSQL y limpieza posterior, sin imprimir tokens. El build no tocó `frontend/dist/` (ignorado por Git); no se probó `down -v` ni el envío de `/colors` en Haxball.
 
-**Salida:** flujo frontend → API funciona desde el popup real.
+**Salida:** flujo frontend → API funciona desde el popup real local con PostgreSQL. Quedan para el deploy el host HTTPS real, el origen de la extensión publicada y las pruebas manuales en Haxball.
 
 ### 6. CI mínima
 
