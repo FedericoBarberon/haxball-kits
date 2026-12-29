@@ -82,8 +82,8 @@ Todos los errores con cuerpo usan `Content-Type: application/json` y la forma `{
 ## Diferencias conocidas con la implementación
 
 - `internal/httpapi.NewRouter` registra GET, POST y DELETE y el entrypoint lo conecta al repositorio PostgreSQL. `DATABASE_URL`, `HTTP_ADDR` y `CORS_ALLOWED_ORIGINS` se validan al iniciar; CORS no acepta comodines. El límite usa `RemoteAddr` directamente y no confía en `X-Forwarded-For`; si se despliega detrás de un proxy, la extracción de IP confiable debe configurarse antes del deploy. El limiter mantiene hasta 4096 ventanas por proceso y rechaza con `429` IPs nuevas al saturarse; revisar ese límite antes de producción. HTTPS, host externo, orígenes de la extensión publicada y backups/despliegue siguen pendientes.
-- El adaptador HTTP del frontend todavía serializa el objeto `Shirt` completo al publicar; debe construir el DTO definido arriba en el chunk 5.
-- El manifest solo declara permisos de host para Haxball, no para el API.
-- No se ha verificado el flujo del navegador ni de la extensión publicada; corresponde al chunk 5.
+- El adaptador HTTP del frontend ya construye el DTO público de creación, normaliza los colores de la respuesta a mayúsculas y traduce los estados HTTP a errores de aplicación diferenciados. El mock replica esas reglas.
+- El manifest de build agrega a `host_permissions` el origen configurado en `VITE_API_BASE_URL` cuando `VITE_COMMUNITY_BACKEND=http`; en modo `mock` solo conserva Haxball. El build local puede apuntar a `http://127.0.0.1:3000`; el paquete de producción debe compilarse con la URL HTTPS desplegada para no incluir hosts locales.
+- Se verificó localmente el popup real cargado en Chrome contra la API local y PostgreSQL: listar, publicar y borrar, persistencia entre procesos API y ausencia de tokens/hashes en respuestas y DOM. Las peticiones de la extensión usan `host_permissions`; el backend también admite un origen `chrome-extension://<id>` explícito en `CORS_ALLOWED_ORIGINS` si un navegador lo requiere. Falta verificar la extensión publicada con su ID definitivo, el host HTTPS real de staging y el envío de `/colors` en Haxball.
 
 Estas diferencias son trabajo pendiente, no comportamiento garantizado del contrato.

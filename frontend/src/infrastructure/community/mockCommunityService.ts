@@ -6,6 +6,17 @@ import { communitySeed } from './seed'
 
 const COMMUNITY_KEY = 'hk:mock-community:v1'
 
+function toPublicShirt(shirt: Shirt): Shirt {
+  return {
+    id: shirt.id,
+    name: shirt.name,
+    angle: shirt.angle,
+    textColor: shirt.textColor,
+    colors: [...shirt.colors],
+    createdAt: shirt.createdAt,
+  }
+}
+
 export class MockCommunityService implements CommunityService {
   private items: Shirt[]
   private tokens = new Map<string, string>()
@@ -28,16 +39,19 @@ export class MockCommunityService implements CommunityService {
     await this.loadPersisted()
     const sorted = this.sortedItems()
     const start = (params.page - 1) * params.pageSize
-    return { items: sorted.slice(start, start + params.pageSize), total: sorted.length }
+    return {
+      items: sorted.slice(start, start + params.pageSize).map(toPublicShirt),
+      total: sorted.length,
+    }
   }
 
   async publish(shirt: Shirt): Promise<{ ownerToken: string }> {
     await this.delay()
     await this.loadPersisted()
     if (this.items.some((item) => item.id === shirt.id)) {
-      throw new AppError('INVALID_STATE', 'This shirt is already published.')
+      throw new AppError('CONFLICT', 'This shirt is already published.')
     }
-    this.items.push({ ...shirt })
+    this.items.push(toPublicShirt(shirt))
     const ownerToken = crypto.randomUUID()
     this.tokens.set(shirt.id, ownerToken)
     await this.persist()
@@ -49,8 +63,9 @@ export class MockCommunityService implements CommunityService {
     await this.loadPersisted()
     const index = this.items.findIndex((item) => item.id === id)
     if (index < 0) throw new AppError('NOT_FOUND', 'Community shirt was not found.')
-    if (!ownerToken || this.tokens.get(id) !== ownerToken) {
-      throw new AppError('INVALID_INPUT', 'Owner token is invalid.')
+    if (!ownerToken) throw new AppError('UNAUTHORIZED', 'Owner token is required.')
+    if (this.tokens.get(id) !== ownerToken) {
+      throw new AppError('FORBIDDEN', 'Owner token is invalid.')
     }
     this.items.splice(index, 1)
     this.tokens.delete(id)

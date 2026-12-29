@@ -4,7 +4,7 @@ Extensión de Chrome Manifest V3 para crear, guardar, compartir y aplicar config
 
 ## Estado
 
-El frontend permite trabajar con el servicio mock. El backend Go implementa GET/POST/DELETE, usa PostgreSQL y tiene configuración por entorno más un Compose local. Todavía faltan la integración frontend/extensión, el despliegue y las verificaciones de producción. No desplegarlo públicamente hasta cerrar el checklist de [`docs/API.md`](docs/API.md).
+El frontend permite trabajar con el servicio mock o con el adaptador HTTP; el build de la extensión agrega el origen del API configurado en el manifest. El backend Go implementa GET/POST/DELETE, usa PostgreSQL y tiene configuración por entorno más un Compose local. Todavía faltan el host HTTPS desplegado, la verificación de la extensión publicada, las pruebas manuales en Haxball y el checklist de producción. No desplegarlo públicamente hasta cerrar [`docs/API.md`](docs/API.md).
 
 ## Estructura
 
@@ -27,7 +27,7 @@ npm ci
 npm run dev
 ```
 
-El modo de desarrollo usa el backend mock por defecto. Para apuntar al servicio HTTP, configurar `VITE_COMMUNITY_BACKEND=http` y `VITE_API_BASE_URL` antes de iniciar Vite o compilar. Ejemplo sin secretos: [`frontend/.env.example`](frontend/.env.example).
+El modo de desarrollo usa el backend mock por defecto. Para apuntar al servicio HTTP, configurar `VITE_COMMUNITY_BACKEND=http` y `VITE_API_BASE_URL` antes de iniciar Vite o compilar. Ejemplo sin secretos: [`frontend/.env.example`](frontend/.env.example). Al compilar con backend HTTP, Vite agrega el origen de `VITE_API_BASE_URL` a `host_permissions` del manifest; para el paquete de producción usá la URL HTTPS desplegada, no un host local.
 
 Verificaciones:
 
@@ -38,7 +38,7 @@ npm run lint
 npm run build
 ```
 
-El build genera `frontend/dist/`, que actualmente está versionado. Revisar `git status` después de compilar y no incluir cambios generados salvo que sean parte intencional de la entrega. Para cargar la extensión: abrir `chrome://extensions`, habilitar modo desarrollador y elegir **Cargar descomprimida** apuntando a `frontend/dist/`.
+El build genera `frontend/dist/`, ignorado por Git. Para validar el build sin sobrescribir artefactos locales, usar una salida temporal con `npx vite build --outDir /tmp/hk-build --emptyOutDir`. Para cargar la extensión: abrir `chrome://extensions`, habilitar modo desarrollador y elegir **Cargar descomprimida** apuntando a la carpeta compilada. Para probar el flujo integrado localmente, compilar con `VITE_COMMUNITY_BACKEND=http` y `VITE_API_BASE_URL=http://127.0.0.1:3000`; los orígenes de Vite para desarrollo son `http://localhost:5173` y `http://127.0.0.1:5173` según `.env.example`.
 
 ## Desarrollo del backend
 

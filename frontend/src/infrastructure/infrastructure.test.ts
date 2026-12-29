@@ -49,30 +49,126 @@ describe('infrastructure adapters', () => {
     expect((await favorites.list())[0].shirt.name).toBe('Updated')
   })
 
-  it('publishes and enforces the mock owner token', async () => {
+  it('publishes and enforces the mock owner token with HTTP-like errors', async () => {
     const storage = memoryStorage()
     const service = new MockCommunityService(storage, 0, [])
-    const { ownerToken } = await service.publish(shirt)
+    const localShirt: OwnShirt = { ...shirt, published: false, ownerToken: 'local-secret' }
+    const { ownerToken } = await service.publish(localShirt)
 
-    await expect(service.remove(shirt.id, 'wrong-token')).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    const listed = await service.list({ page: 1, pageSize: 12 })
+    expect(listed.items[0]).not.toHaveProperty('published')
+    expect(listed.items[0]).not.toHaveProperty('ownerToken')
+    await expect(service.publish(shirt)).rejects.toMatchObject({ code: 'CONFLICT' })
+    await expect(service.remove(shirt.id, '')).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    await expect(service.remove(shirt.id, 'wrong-token')).rejects.toMatchObject({ code: 'FORBIDDEN' })
     await service.remove(shirt.id, ownerToken)
     expect((await service.list({ page: 1, pageSize: 12 })).total).toBe(0)
   })
 
-  it('maps HTTP community requests and errors', async () => {
+  it('maps HTTP community list requests and normalizes public shirt data', async () => {
     const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       expect(String(input)).toBe('https://api.example/shirts?page=1&pageSize=12')
       expect(init).toBeUndefined()
-      return new Response(JSON.stringify({ items: [], total: 0 }), { status: 200 })
+      return new Response(JSON.stringify({
+        items: [{
+          id: shirt.id,
+          name: shirt.name,
+          angle: shirt.angle,
+          textColor: '#aabbcc',
+          colors: ['#ff0000'],
+          createdAt: 123,
+          ownerToken: 'secret-token',
+          ownerTokenHash: 'secret-hash',
+        }],
+        total: 1,
+      }), { status: 200 })
     })
-    const service = new HttpCommunityService('https://api.example', fetcher)
-    expect(await service.list({ page: 1, pageSize: 12 })).toEqual({ items: [], total: 0 })
+    const service = new HttpCommunityService('https://api.example/', fetcher)
 
-    const failing = new HttpCommunityService('https://api.example', async () => new Response(
-      JSON.stringify({ error: 'missing' }),
-      { status: 404 },
+    expect(await service.list({ page: 1, pageSize: 12 })).toEqual({
+      items: [{
+        id: shirt.id,
+        name: shirt.name,
+        angle: shirt.angle,
+        textColor: '#AABBCC',
+        colors: ['#FF0000'],
+        createdAt: 123,
+      }],
+      total: 1,
+    })
+  })
+
+  it('publishes only the public creation DTO', async () => {
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(
+      JSON.stringify({ ownerToken: 'token-1' }),
+      { status: 201 },
     ))
-    await expect(failing.list({ page: 1, pageSize: 12 })).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    const service = new HttpCommunityService('https://api.example', fetcher)
+    const ownShirt: OwnShirt = { ...shirt, published: false, ownerToken: 'do-not-send' }
+
+    expect(await service.publish(ownShirt)).toEqual({ ownerToken: 'token-1' })
+    const [input, init] = fetcher.mock.calls[0]
+    expect(String(input)).toBe('https://api.example/shirts')
+    expect(init).toEqual({
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: ownShirt.id,
+        name: ownShirt.name,
+        angle: ownShirt.angle,
+        textColor: ownShirt.textColor,
+        colors: ownShirt.colors,
+      }),
+    })
+    const body = JSON.parse(String(init?.body)) as Record<string, unknown>
+    expect(body).not.toHaveProperty('createdAt')
+    expect(body).not.toHaveProperty('published')
+    expect(body).not.toHaveProperty('ownerToken')
+  })
+
+  it('deletes with an encoded id and owner token header', async () => {
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(null, { status: 204 }))
+    const service = new HttpCommunityService('https://api.example', fetcher)
+
+    await service.remove('id/with space', 'token-1')
+
+    const [input, init] = fetcher.mock.calls[0]
+    expect(String(input)).toBe('https://api.example/shirts/id%2Fwith%20space')
+    expect(init).toEqual({
+      method: 'DELETE',
+      headers: { 'X-Owner-Token': 'token-1' },
+    })
+  })
+
+  it.each([
+    [400, 'INVALID_INPUT'],
+    [401, 'UNAUTHORIZED'],
+    [403, 'FORBIDDEN'],
+    [404, 'NOT_FOUND'],
+    [409, 'CONFLICT'],
+    [413, 'INVALID_INPUT'],
+    [429, 'RATE_LIMITED'],
+    [500, 'NETWORK'],
+  ] as const)('maps HTTP %i responses to %s', async (status, code) => {
+    const service = new HttpCommunityService('https://api.example', async () => new Response(
+      JSON.stringify({ error: 'request failed' }),
+      { status },
+    ))
+
+    await expect(service.list({ page: 1, pageSize: 12 })).rejects.toMatchObject({ code })
+  })
+
+  it('maps network failures and invalid success payloads to NETWORK', async () => {
+    const offline = new HttpCommunityService('https://api.example', async () => {
+      throw new TypeError('offline')
+    })
+    await expect(offline.list({ page: 1, pageSize: 12 })).rejects.toMatchObject({ code: 'NETWORK' })
+
+    const malformed = new HttpCommunityService('https://api.example', async () => new Response(
+      '{invalid',
+      { status: 200 },
+    ))
+    await expect(malformed.list({ page: 1, pageSize: 12 })).rejects.toMatchObject({ code: 'NETWORK' })
   })
 
   it('binds the HTTP fetcher to the global object', async () => {

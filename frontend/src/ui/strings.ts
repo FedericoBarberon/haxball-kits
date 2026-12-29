@@ -68,8 +68,12 @@ export const strings = {
   errors: {
     INVALID_INPUT: 'Los datos ingresados no son válidos.',
     INVALID_STATE: 'El estado de la camiseta no permite completar esta acción.',
+    UNAUTHORIZED: 'No hay autorización para realizar esta acción.',
+    FORBIDDEN: 'No tenés permiso para realizar esta acción.',
     NETWORK: 'No se pudo conectar con la comunidad.',
     NOT_FOUND: 'No se encontró la camiseta solicitada.',
+    CONFLICT: 'La camiseta ya existe en la comunidad.',
+    RATE_LIMITED: 'Demasiados intentos. Esperá un momento y volvé a intentar.',
     STORAGE: 'No se pudo acceder al almacenamiento local.',
     GAME: 'No se pudo aplicar la camiseta en Haxball.',
     UNKNOWN: 'Ocurrió un error inesperado.',

@@ -1,6 +1,68 @@
-import { AppError } from '../../application/errors'
+import { AppError, type AppErrorCode } from '../../application/errors'
 import type { CommunityService, Page } from '../../application/ports'
+import { normalizeHexColor, type HexColor } from '../../domain/color'
 import type { Shirt } from '../../domain/shirt'
+
+interface ApiShirt {
+  id: string
+  name: string
+  angle: number
+  textColor: string
+  colors: string[]
+  createdAt: number
+}
+
+interface ShirtListResponse {
+  items: ApiShirt[]
+  total: number
+}
+
+interface CreateShirtRequest {
+  id: string
+  name: string
+  angle: number
+  textColor: string
+  colors: string[]
+}
+
+function toDomainColor(value: string): HexColor {
+  const normalized = normalizeHexColor(value)
+  if (!normalized) {
+    throw new AppError('NETWORK', 'Community service returned an invalid color.')
+  }
+  return normalized
+}
+
+function toShirt(apiShirt: ApiShirt): Shirt {
+  return {
+    id: apiShirt.id,
+    name: apiShirt.name,
+    angle: apiShirt.angle,
+    textColor: toDomainColor(apiShirt.textColor),
+    colors: apiShirt.colors.map(toDomainColor),
+    createdAt: apiShirt.createdAt,
+  }
+}
+
+function errorCodeFromStatus(status: number): AppErrorCode {
+  switch (status) {
+    case 400:
+    case 413:
+      return 'INVALID_INPUT'
+    case 401:
+      return 'UNAUTHORIZED'
+    case 403:
+      return 'FORBIDDEN'
+    case 404:
+      return 'NOT_FOUND'
+    case 409:
+      return 'CONFLICT'
+    case 429:
+      return 'RATE_LIMITED'
+    default:
+      return 'NETWORK'
+  }
+}
 
 export class HttpCommunityService implements CommunityService {
   private readonly baseUrl: string
@@ -16,14 +78,22 @@ export class HttpCommunityService implements CommunityService {
 
   async list(params: { page: number; pageSize: number }): Promise<Page<Shirt>> {
     const query = new URLSearchParams({ page: String(params.page), pageSize: String(params.pageSize) })
-    return this.request<Page<Shirt>>(`/shirts?${query.toString()}`)
+    const result = await this.request<ShirtListResponse>(`/shirts?${query.toString()}`)
+    return { items: result.items.map(toShirt), total: result.total }
   }
 
   async publish(shirt: Shirt): Promise<{ ownerToken: string }> {
+    const payload: CreateShirtRequest = {
+      id: shirt.id,
+      name: shirt.name,
+      angle: shirt.angle,
+      textColor: shirt.textColor,
+      colors: [...shirt.colors],
+    }
     return this.request<{ ownerToken: string }>('/shirts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(shirt),
+      body: JSON.stringify(payload),
     })
   }
 
@@ -44,10 +114,16 @@ export class HttpCommunityService implements CommunityService {
 
     if (!response.ok) {
       const body = await response.json().catch(() => null) as { error?: string } | null
-      const code = response.status === 404 ? 'NOT_FOUND' : 'NETWORK'
-      throw new AppError(code, body?.error ?? `Community request failed (${response.status}).`)
+      throw new AppError(
+        errorCodeFromStatus(response.status),
+        body?.error ?? `Community request failed (${response.status}).`,
+      )
     }
     if (response.status === 204) return undefined as T
-    return await response.json() as T
+    try {
+      return await response.json() as T
+    } catch (error) {
+      throw new AppError('NETWORK', 'Community service returned an invalid response.', { cause: error })
+    }
   }
 }
