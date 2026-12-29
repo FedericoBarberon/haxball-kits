@@ -8,9 +8,9 @@ Lanzar la extensión de Chrome con una comunidad respaldada por un backend real,
 
 ## Estado y cuidado del árbol de trabajo
 
-- El frontend funciona con el servicio mock y con el adaptador HTTP integrado al backend local; el build de la extensión agrega a `host_permissions` el origen configurado en `VITE_API_BASE_URL`. El backend tiene repositorios en memoria y PostgreSQL; el entrypoint local usa PostgreSQL y el Compose de desarrollo quedó implementado en el chunk 4. GitHub Actions ejecuta las verificaciones del frontend y del backend con PostgreSQL 17.
+- El frontend funciona con el servicio mock y con el adaptador HTTP integrado al backend local; el build de la extensión agrega a `host_permissions` el origen configurado en `VITE_API_BASE_URL`. El backend tiene repositorios en memoria y PostgreSQL; el entrypoint local usa PostgreSQL y el Compose de desarrollo quedó implementado en el chunk 4. GitHub Actions ejecuta las verificaciones del frontend y del backend con PostgreSQL 17. El backend incorpora el hardening de seguridad previo a staging (validación de `Content-Type`, contexto de request, borrado atómico y `TRUSTED_PROXY_HOPS`).
 - Diferencias conocidas de API están anotadas en [`API.md`](API.md): el host HTTPS desplegado, los orígenes de la extensión publicada, el despliegue y los backups siguen pendientes.
-- PostgreSQL está confirmado como la base de datos de producción; el proveedor de despliegue sigue abierto.
+- PostgreSQL está confirmado como la base de datos de producción. Para **staging** el usuario eligió **Render**; su PostgreSQL Free expira a los 30 días y su instancia free duerme, así que sirve para validar el flujo pero no alcanza para producción sin un plan pago u otra alternativa.
 - Antes de retomar, ejecutar `git status` y revisar el trabajo local. El usuario confirmó que la eliminación de `backend/docs/TEST_SPEC.md` es intencional. El `backend/main.go` local se integró al chunk 4 con autorización del usuario. **No descartar ni sobrescribir otros cambios locales sin autorización.**
 
 ## Decisiones de infraestructura pendientes
@@ -32,7 +32,7 @@ Investigación de fuentes oficiales a fecha **2026-12-28**. Los límites pueden 
 
 SQLite puede ser adecuado para un sitio de poco tráfico, pero solo con almacenamiento persistente, un proceso/host coordinando la DB y una política de backups. SQLite permite muchas lecturas, pero un solo escritor a la vez. [SQLite: usos apropiados](https://sqlite.org/whentouse.html), [WAL](https://www.sqlite.org/wal.html).
 
-**Proveedor todavía no decidido:** Railway es candidato para el contenedor y PostgreSQL. El usuario decidirá más adelante si acepta sus pausas/cold starts; reevaluar en el chunk 7. La estrategia de backups debe quedar definida antes de producción. Publicar en Chrome Web Store además requiere una tarifa única de registro de desarrollador; [documentación oficial](https://developer.chrome.com/docs/webstore/register).
+**Proveedor de staging decidido: Render.** Se usa para validar el flujo desplegado; por expiración del PostgreSQL Free y suspensión de instancias, no se asume como proveedor de producción. El proveedor de producción y la estrategia de backups siguen abiertos; si se avanza con Render en producción habría que aceptar un plan pago. Publicar en Chrome Web Store además requiere una tarifa única de registro de desarrollador; [documentación oficial](https://developer.chrome.com/docs/webstore/register).
 
 ## Chunks
 
@@ -103,7 +103,7 @@ Cada chunk termina con verificaciones, diff revisado, resumen y pendientes expl�
 
 **Salida:** flujo frontend → API funciona desde el popup real local con PostgreSQL. Quedan para el deploy el host HTTPS real, el origen de la extensión publicada y las pruebas manuales en Haxball.
 
-### 6. CI mínima — PR #6 abierta
+### 6. CI mínima — completado (PR #6, merge c03d634)
 
 - [x] Agregar workflow de GitHub Actions con `npm test`, `npm run typecheck` y `npm run lint` del frontend.
 - [x] Ejecutar `gofmt` y `go test ./...` del backend en CI.
@@ -113,9 +113,21 @@ Cada chunk termina con verificaciones, diff revisado, resumen y pendientes expl�
 
 **Salida:** cada push a `main` y cada PR ejecutan las verificaciones de frontend y backend, incluidas las pruebas de integración aisladas con PostgreSQL.
 
+### 6.1 Hardening de seguridad previo a staging — PR #7 abierta
+
+- [x] Exigir `Content-Type: application/json` en `POST /shirts` (`415` si falta o es distinto) para bloquear publicaciones simples cross-origin.
+- [x] Propagar el contexto del request a todas las operaciones del repositorio para cancelar consultas si se corta la petición.
+- [x] Reemplazar el borrado en dos pasos por `DeleteOwned`, que elimina condicionalmente por `id` y hash del token en una sola operación.
+- [x] Preparar el rate limit detrás de proxies con `TRUSTED_PROXY_HOPS` explícito (0 por defecto), usando la entrada correcta de `X-Forwarded-For` y fallando cerrado si falta o es inválida.
+- [x] Mapear `415` a `INVALID_INPUT` en el adaptador HTTP del frontend y actualizar contrato, README y ejemplos de entorno.
+
+**Verificación:** backend `go test -count=1 ./...` con `TEST_DATABASE_URL` (incluye contrato y persistencia PostgreSQL), `go vet ./...`, `gofmt -l .`; frontend `npm test` (38 tests), `npm run typecheck` y `npm run lint` (solo warnings preexistentes). Smoke test real contra PostgreSQL: `415` sin `Content-Type` o con `text/plain`, `201` con JSON, `403` con token incorrecto, `204` con token correcto, `404` al repetir el borrado, lista vacía y logs sin tokens. No se repitió la prueba manual del popup en Chrome porque la respuesta pública y el flujo de éxito no cambiaron.
+
+**Salida:** backend listo para exponerse detrás de un proxy confiable en staging; el límite de almacenamiento/moderación y los backups/operación quedan para el chunk 8.
+
 ### 7. Deploy a staging
 
-- Crear primero entorno de staging en el proveedor elegido.
+- Crear primero entorno de staging en Render (proveedor elegido).
 - Configurar URL HTTPS, variables secretas, orígenes, host permissions y esquema.
 - Probar build de contenedor, health check, smoke tests de los tres endpoints, reinicio/redeploy y límites del free tier.
 - Confirmar gasto/uso real y comportamiento de cold starts; no asumir que el servicio queda siempre disponible por ser $0.

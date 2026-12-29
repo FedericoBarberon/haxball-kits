@@ -21,7 +21,7 @@ func NewShirtRepository(db *sql.DB) *ShirtRepository {
 	return &ShirtRepository{db: db}
 }
 
-func (r *ShirtRepository) List(page, pageSize int) ([]domain.Shirt, error) {
+func (r *ShirtRepository) List(ctx context.Context, page, pageSize int) ([]domain.Shirt, error) {
 	if page < 1 || pageSize < 0 {
 		return nil, fmt.Errorf("invalid pagination values: page=%d pageSize=%d", page, pageSize)
 	}
@@ -36,7 +36,7 @@ func (r *ShirtRepository) List(page, pageSize int) ([]domain.Shirt, error) {
 	}
 	offset := pageOffset * pageLimit
 
-	rows, err := r.db.QueryContext(context.Background(), `
+	rows, err := r.db.QueryContext(ctx, `
 		SELECT id, name, angle, text_color, colors, created_at, owner_token_hash
 		FROM shirts
 		ORDER BY created_at DESC, name COLLATE "C" ASC, id COLLATE "C" ASC
@@ -60,13 +60,13 @@ func (r *ShirtRepository) List(page, pageSize int) ([]domain.Shirt, error) {
 	return shirts, nil
 }
 
-func (r *ShirtRepository) Create(shirt domain.Shirt) error {
+func (r *ShirtRepository) Create(ctx context.Context, shirt domain.Shirt) error {
 	colors, err := json.Marshal(shirt.Colors)
 	if err != nil {
 		return unknownError("encode shirt colors", err)
 	}
 
-	result, err := r.db.ExecContext(context.Background(), `
+	result, err := r.db.ExecContext(ctx, `
 		INSERT INTO shirts (id, name, angle, text_color, colors, created_at, owner_token_hash)
 		VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7)
 		ON CONFLICT (id) DO NOTHING`,
@@ -92,9 +92,9 @@ func (r *ShirtRepository) Create(shirt domain.Shirt) error {
 	return nil
 }
 
-func (r *ShirtRepository) Total() (int, error) {
+func (r *ShirtRepository) Total(ctx context.Context) (int, error) {
 	var total int64
-	if err := r.db.QueryRowContext(context.Background(), "SELECT COUNT(*) FROM shirts").Scan(&total); err != nil {
+	if err := r.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM shirts").Scan(&total); err != nil {
 		return 0, unknownError("count shirts", err)
 	}
 	if total > int64(math.MaxInt) {
@@ -103,8 +103,8 @@ func (r *ShirtRepository) Total() (int, error) {
 	return int(total), nil
 }
 
-func (r *ShirtRepository) Get(id string) (domain.Shirt, error) {
-	row := r.db.QueryRowContext(context.Background(), `
+func (r *ShirtRepository) Get(ctx context.Context, id string) (domain.Shirt, error) {
+	row := r.db.QueryRowContext(ctx, `
 		SELECT id, name, angle, text_color, colors, created_at, owner_token_hash
 		FROM shirts
 		WHERE id = $1`, id)
@@ -119,8 +119,8 @@ func (r *ShirtRepository) Get(id string) (domain.Shirt, error) {
 	return shirt, nil
 }
 
-func (r *ShirtRepository) Delete(id string) error {
-	result, err := r.db.ExecContext(context.Background(), "DELETE FROM shirts WHERE id = $1", id)
+func (r *ShirtRepository) DeleteOwned(ctx context.Context, id, ownerTokenHash string) error {
+	result, err := r.db.ExecContext(ctx, "DELETE FROM shirts WHERE id = $1 AND owner_token_hash = $2", id, ownerTokenHash)
 	if err != nil {
 		return unknownError("delete shirt", err)
 	}
@@ -129,10 +129,18 @@ func (r *ShirtRepository) Delete(id string) error {
 	if err != nil {
 		return unknownError("check deleted shirt", err)
 	}
-	if rowsAffected == 0 {
-		return repository.ErrNotFound
+	if rowsAffected > 0 {
+		return nil
 	}
-	return nil
+
+	var exists bool
+	if err := r.db.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM shirts WHERE id = $1)", id).Scan(&exists); err != nil {
+		return unknownError("check shirt existence for deletion", err)
+	}
+	if exists {
+		return repository.ErrNotOwner
+	}
+	return repository.ErrNotFound
 }
 
 type rowScanner interface {

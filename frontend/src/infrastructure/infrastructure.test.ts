@@ -147,6 +147,7 @@ describe('infrastructure adapters', () => {
     [404, 'NOT_FOUND'],
     [409, 'CONFLICT'],
     [413, 'INVALID_INPUT'],
+    [415, 'INVALID_INPUT'],
     [429, 'RATE_LIMITED'],
     [500, 'NETWORK'],
   ] as const)('maps HTTP %i responses to %s', async (status, code) => {

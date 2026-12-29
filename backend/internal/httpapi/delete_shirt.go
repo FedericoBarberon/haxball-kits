@@ -1,7 +1,9 @@
 package httpapi
 
 import (
+	"errors"
 	"haxball-kits/internal/domain"
+	"haxball-kits/internal/repository"
 	"haxball-kits/internal/security"
 	"net/http"
 )
@@ -21,18 +23,12 @@ func (h *ShirtHandler) DeleteShirt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	shirt, err := h.repo.Get(id)
-	if err != nil {
-		writeRepositoryError(w, "get shirt for deletion", err)
-		return
-	}
-	if !shirt.OwnedBy(security.HashOwnerToken(ownerToken)) {
-		w.Header().Set("Content-Type", "application/json")
-		setResponse(w, http.StatusForbidden, newApiError("owner token is invalid").toJSON())
-		return
-	}
-
-	if err := h.repo.Delete(id); err != nil {
+	if err := h.repo.DeleteOwned(r.Context(), id, security.HashOwnerToken(ownerToken)); err != nil {
+		if errors.Is(err, repository.ErrNotOwner) {
+			w.Header().Set("Content-Type", "application/json")
+			setResponse(w, http.StatusForbidden, newApiError("owner token is invalid").toJSON())
+			return
+		}
 		writeRepositoryError(w, "delete shirt", err)
 		return
 	}

@@ -10,6 +10,8 @@ import (
 	"haxball-kits/internal/repository"
 )
 
+const testOwnerTokenHash = "owner-token-hash"
+
 type RepositoryFactory func() repository.ShirtRepository
 
 func RunShirtRepositoryContract(t *testing.T, newRepository RepositoryFactory) {
@@ -19,11 +21,11 @@ func RunShirtRepositoryContract(t *testing.T, newRepository RepositoryFactory) {
 		repo := newRepository()
 		want := testShirt("shirt-1", "Classic", time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC))
 
-		if err := repo.Create(want); err != nil {
+		if err := repo.Create(t.Context(), want); err != nil {
 			t.Fatalf("Create() unexpected error: %v", err)
 		}
 
-		got, err := repo.Get(want.ID)
+		got, err := repo.Get(t.Context(), want.ID)
 		if err != nil {
 			t.Fatalf("Get() unexpected error: %v", err)
 		}
@@ -37,20 +39,20 @@ func RunShirtRepositoryContract(t *testing.T, newRepository RepositoryFactory) {
 		original := testShirt("shirt-1", "Original", time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC))
 		duplicate := testShirt("shirt-1", "Duplicate", time.Date(2026, 1, 3, 3, 4, 5, 0, time.UTC))
 
-		if err := repo.Create(original); err != nil {
+		if err := repo.Create(t.Context(), original); err != nil {
 			t.Fatalf("Create(original) unexpected error: %v", err)
 		}
-		before, err := repo.Total()
+		before, err := repo.Total(t.Context())
 		if err != nil {
 			t.Fatalf("Total() before duplicate unexpected error: %v", err)
 		}
 
-		err = repo.Create(duplicate)
+		err = repo.Create(t.Context(), duplicate)
 		if !errors.Is(err, repository.ErrAlreadyExists) {
 			t.Fatalf("Create(duplicate) error = %v, want ErrAlreadyExists", err)
 		}
 
-		after, err := repo.Total()
+		after, err := repo.Total(t.Context())
 		if err != nil {
 			t.Fatalf("Total() after duplicate unexpected error: %v", err)
 		}
@@ -58,7 +60,7 @@ func RunShirtRepositoryContract(t *testing.T, newRepository RepositoryFactory) {
 			t.Errorf("Total() after duplicate = %d, want %d", after, before)
 		}
 
-		got, err := repo.Get(original.ID)
+		got, err := repo.Get(t.Context(), original.ID)
 		if err != nil {
 			t.Fatalf("Get() after duplicate unexpected error: %v", err)
 		}
@@ -70,32 +72,32 @@ func RunShirtRepositoryContract(t *testing.T, newRepository RepositoryFactory) {
 	t.Run("get missing returns not found", func(t *testing.T) {
 		repo := newRepository()
 
-		_, err := repo.Get("missing")
+		_, err := repo.Get(t.Context(), "missing")
 		if !errors.Is(err, repository.ErrNotFound) {
 			t.Fatalf("Get() error = %v, want ErrNotFound", err)
 		}
 	})
 
-	t.Run("delete existing removes it and decrements total", func(t *testing.T) {
+	t.Run("delete owned existing removes it and decrements total", func(t *testing.T) {
 		repo := newRepository()
 		shirt := testShirt("shirt-1", "Classic", time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC))
-		if err := repo.Create(shirt); err != nil {
+		if err := repo.Create(t.Context(), shirt); err != nil {
 			t.Fatalf("Create() unexpected error: %v", err)
 		}
 
-		before, err := repo.Total()
+		before, err := repo.Total(t.Context())
 		if err != nil {
 			t.Fatalf("Total() before delete unexpected error: %v", err)
 		}
-		if err := repo.Delete(shirt.ID); err != nil {
-			t.Fatalf("Delete() unexpected error: %v", err)
+		if err := repo.DeleteOwned(t.Context(), shirt.ID, shirt.OwnerTokenHash); err != nil {
+			t.Fatalf("DeleteOwned() unexpected error: %v", err)
 		}
 
-		_, err = repo.Get(shirt.ID)
+		_, err = repo.Get(t.Context(), shirt.ID)
 		if !errors.Is(err, repository.ErrNotFound) {
 			t.Fatalf("Get() after delete error = %v, want ErrNotFound", err)
 		}
-		after, err := repo.Total()
+		after, err := repo.Total(t.Context())
 		if err != nil {
 			t.Fatalf("Total() after delete unexpected error: %v", err)
 		}
@@ -104,11 +106,38 @@ func RunShirtRepositoryContract(t *testing.T, newRepository RepositoryFactory) {
 		}
 	})
 
-	t.Run("delete missing returns not found", func(t *testing.T) {
+	t.Run("delete owned wrong token leaves shirt unchanged", func(t *testing.T) {
+		repo := newRepository()
+		shirt := testShirt("shirt-1", "Classic", time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC))
+		if err := repo.Create(t.Context(), shirt); err != nil {
+			t.Fatalf("Create() unexpected error: %v", err)
+		}
+
+		if err := repo.DeleteOwned(t.Context(), shirt.ID, "wrong-owner-token-hash"); !errors.Is(err, repository.ErrNotOwner) {
+			t.Fatalf("DeleteOwned() error = %v, want ErrNotOwner", err)
+		}
+
+		got, err := repo.Get(t.Context(), shirt.ID)
+		if err != nil {
+			t.Fatalf("Get() after rejected delete unexpected error: %v", err)
+		}
+		if !shirtsEqual(got, shirt) {
+			t.Errorf("Get() after rejected delete = %#v, want %#v", got, shirt)
+		}
+		total, err := repo.Total(t.Context())
+		if err != nil {
+			t.Fatalf("Total() after rejected delete unexpected error: %v", err)
+		}
+		if total != 1 {
+			t.Errorf("Total() after rejected delete = %d, want 1", total)
+		}
+	})
+
+	t.Run("delete owned missing returns not found", func(t *testing.T) {
 		repo := newRepository()
 
-		if err := repo.Delete("missing"); !errors.Is(err, repository.ErrNotFound) {
-			t.Fatalf("Delete() error = %v, want ErrNotFound", err)
+		if err := repo.DeleteOwned(t.Context(), "missing", testOwnerTokenHash); !errors.Is(err, repository.ErrNotFound) {
+			t.Fatalf("DeleteOwned() error = %v, want ErrNotFound", err)
 		}
 	})
 
@@ -117,17 +146,17 @@ func RunShirtRepositoryContract(t *testing.T, newRepository RepositoryFactory) {
 		first := testShirt("reusable-id", "First", time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC))
 		second := testShirt("reusable-id", "Second", time.Date(2026, 1, 3, 3, 4, 5, 0, time.UTC))
 
-		if err := repo.Create(first); err != nil {
+		if err := repo.Create(t.Context(), first); err != nil {
 			t.Fatalf("Create(first) unexpected error: %v", err)
 		}
-		if err := repo.Delete(first.ID); err != nil {
-			t.Fatalf("Delete(first) unexpected error: %v", err)
+		if err := repo.DeleteOwned(t.Context(), first.ID, first.OwnerTokenHash); err != nil {
+			t.Fatalf("DeleteOwned(first) unexpected error: %v", err)
 		}
-		if err := repo.Create(second); err != nil {
+		if err := repo.Create(t.Context(), second); err != nil {
 			t.Fatalf("Create(second) after delete unexpected error: %v", err)
 		}
 
-		got, err := repo.Get(second.ID)
+		got, err := repo.Get(t.Context(), second.ID)
 		if err != nil {
 			t.Fatalf("Get(second) unexpected error: %v", err)
 		}
@@ -138,7 +167,7 @@ func RunShirtRepositoryContract(t *testing.T, newRepository RepositoryFactory) {
 
 	t.Run("total counts creations", func(t *testing.T) {
 		repo := newRepository()
-		total, err := repo.Total()
+		total, err := repo.Total(t.Context())
 		if err != nil {
 			t.Fatalf("Total() empty unexpected error: %v", err)
 		}
@@ -148,10 +177,10 @@ func RunShirtRepositoryContract(t *testing.T, newRepository RepositoryFactory) {
 
 		for i := 1; i <= 3; i++ {
 			shirt := testShirt(testID(i), "Shirt", time.Date(2026, 1, i, 0, 0, 0, 0, time.UTC))
-			if err := repo.Create(shirt); err != nil {
+			if err := repo.Create(t.Context(), shirt); err != nil {
 				t.Fatalf("Create(%d) unexpected error: %v", i, err)
 			}
-			total, err := repo.Total()
+			total, err := repo.Total(t.Context())
 			if err != nil {
 				t.Fatalf("Total() after %d creations unexpected error: %v", i, err)
 			}
@@ -164,7 +193,7 @@ func RunShirtRepositoryContract(t *testing.T, newRepository RepositoryFactory) {
 	t.Run("list empty returns non nil empty slice", func(t *testing.T) {
 		repo := newRepository()
 
-		items, err := repo.List(1, 10)
+		items, err := repo.List(t.Context(), 1, 10)
 		if err != nil {
 			t.Fatalf("List() empty unexpected error: %v", err)
 		}
@@ -179,11 +208,11 @@ func RunShirtRepositoryContract(t *testing.T, newRepository RepositoryFactory) {
 	t.Run("list with zero page size returns non nil empty slice", func(t *testing.T) {
 		repo := newRepository()
 		shirt := testShirt("shirt-1", "Classic", time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC))
-		if err := repo.Create(shirt); err != nil {
+		if err := repo.Create(t.Context(), shirt); err != nil {
 			t.Fatalf("Create() unexpected error: %v", err)
 		}
 
-		items, err := repo.List(1, 0)
+		items, err := repo.List(t.Context(), 1, 0)
 		if err != nil {
 			t.Fatalf("List() with zero page size unexpected error: %v", err)
 		}
@@ -203,12 +232,12 @@ func RunShirtRepositoryContract(t *testing.T, newRepository RepositoryFactory) {
 			testShirt("1", "Alpha", time.Date(2026, 1, 3, 0, 0, 0, 0, time.UTC)),
 		}
 		for _, shirt := range shirts {
-			if err := repo.Create(shirt); err != nil {
+			if err := repo.Create(t.Context(), shirt); err != nil {
 				t.Fatalf("Create(%q) unexpected error: %v", shirt.ID, err)
 			}
 		}
 
-		got, err := repo.List(1, 10)
+		got, err := repo.List(t.Context(), 1, 10)
 		if err != nil {
 			t.Fatalf("List() unexpected error: %v", err)
 		}
@@ -220,28 +249,28 @@ func RunShirtRepositoryContract(t *testing.T, newRepository RepositoryFactory) {
 		repo := newRepository()
 		for i := 1; i <= 5; i++ {
 			shirt := testShirt(testID(i), "Shirt", time.Date(2026, 1, 6-i, 0, 0, 0, 0, time.UTC))
-			if err := repo.Create(shirt); err != nil {
+			if err := repo.Create(t.Context(), shirt); err != nil {
 				t.Fatalf("Create(%d) unexpected error: %v", i, err)
 			}
 		}
 
-		all, err := repo.List(1, 10)
+		all, err := repo.List(t.Context(), 1, 10)
 		if err != nil {
 			t.Fatalf("List(all) unexpected error: %v", err)
 		}
-		pageOne, err := repo.List(1, 2)
+		pageOne, err := repo.List(t.Context(), 1, 2)
 		if err != nil {
 			t.Fatalf("List(page one) unexpected error: %v", err)
 		}
-		pageTwo, err := repo.List(2, 2)
+		pageTwo, err := repo.List(t.Context(), 2, 2)
 		if err != nil {
 			t.Fatalf("List(page two) unexpected error: %v", err)
 		}
-		pageThree, err := repo.List(3, 2)
+		pageThree, err := repo.List(t.Context(), 3, 2)
 		if err != nil {
 			t.Fatalf("List(page three) unexpected error: %v", err)
 		}
-		pageFour, err := repo.List(4, 2)
+		pageFour, err := repo.List(t.Context(), 4, 2)
 		if err != nil {
 			t.Fatalf("List(page four) unexpected error: %v", err)
 		}
@@ -257,7 +286,7 @@ func RunShirtRepositoryContract(t *testing.T, newRepository RepositoryFactory) {
 			t.Errorf("page after last len = %d, want 0", len(pageFour))
 		}
 
-		largePage, err := repo.List(1, 100)
+		largePage, err := repo.List(t.Context(), 1, 100)
 		if err != nil {
 			t.Fatalf("List(large page size) unexpected error: %v", err)
 		}
@@ -270,23 +299,23 @@ func RunShirtRepositoryContract(t *testing.T, newRepository RepositoryFactory) {
 		repo := newRepository()
 		shirt := testShirt("shirt-1", "Classic", time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC))
 		want := shirt.Clone()
-		if err := repo.Create(shirt); err != nil {
+		if err := repo.Create(t.Context(), shirt); err != nil {
 			t.Fatalf("Create() unexpected error: %v", err)
 		}
 
-		got, err := repo.Get(shirt.ID)
+		got, err := repo.Get(t.Context(), shirt.ID)
 		if err != nil {
 			t.Fatalf("Get() unexpected error: %v", err)
 		}
 		got.Colors[0] = "#ffffff"
 
-		listed, err := repo.List(1, 10)
+		listed, err := repo.List(t.Context(), 1, 10)
 		if err != nil {
 			t.Fatalf("List() unexpected error: %v", err)
 		}
 		listed[0].Colors[0] = "#000000"
 
-		stored, err := repo.Get(shirt.ID)
+		stored, err := repo.Get(t.Context(), shirt.ID)
 		if err != nil {
 			t.Fatalf("Get() after mutation unexpected error: %v", err)
 		}
@@ -304,7 +333,7 @@ func testShirt(id, name string, createdAt time.Time) domain.Shirt {
 		TextColor:      "#abcdef",
 		Colors:         []string{"#123456", "#fedcba"},
 		CreatedAt:      createdAt,
-		OwnerTokenHash: "owner-token-hash",
+		OwnerTokenHash: testOwnerTokenHash,
 	}
 }
 

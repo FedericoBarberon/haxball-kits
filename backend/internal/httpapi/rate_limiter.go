@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -62,12 +63,41 @@ func (l *publishRateLimiter) allow(clientIP string) (bool, time.Duration) {
 	return true, 0
 }
 
-func clientIPFromRemoteAddr(remoteAddr string) string {
-	host, _, err := net.SplitHostPort(remoteAddr)
-	if err != nil {
-		host = remoteAddr
+func clientIPFromRequest(r *http.Request, trustedProxyHops int) string {
+	if trustedProxyHops > 0 {
+		return clientIPFromForwardedFor(r.Header.Values("X-Forwarded-For"), trustedProxyHops)
 	}
-	if ip := net.ParseIP(strings.TrimSpace(host)); ip != nil {
+	return parseClientIP(r.RemoteAddr)
+}
+
+func clientIPFromForwardedFor(headerValues []string, trustedProxyHops int) string {
+	var forwarded []string
+	for _, value := range headerValues {
+		for _, part := range strings.Split(value, ",") {
+			forwarded = append(forwarded, strings.TrimSpace(part))
+		}
+	}
+	if len(forwarded) < trustedProxyHops {
+		return "unknown"
+	}
+	clientIndex := len(forwarded) - trustedProxyHops
+	if clientIndex < 0 || clientIndex >= len(forwarded) {
+		return "unknown"
+	}
+	ip := parseClientIP(forwarded[clientIndex])
+	if ip == "unknown" {
+		return "unknown"
+	}
+	return ip
+}
+
+func parseClientIP(value string) string {
+	value = strings.TrimSpace(value)
+	host := value
+	if parsedHost, _, err := net.SplitHostPort(value); err == nil {
+		host = parsedHost
+	}
+	if ip := net.ParseIP(host); ip != nil {
 		return ip.String()
 	}
 	return "unknown"

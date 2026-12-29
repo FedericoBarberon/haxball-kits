@@ -44,6 +44,8 @@ Respuesta `200`:
 
 El cliente envía `id`, `name`, `angle`, `textColor` y `colors`. No envía `createdAt`, `ownerToken` ni datos internos. El adaptador HTTP debe construir este DTO explícitamente aunque reciba un objeto `Shirt` local.
 
+Requiere `Content-Type: application/json` (se admiten parámetros como `charset=utf-8`). Si falta o indica otro tipo, responde `415` con `{ "error": "..." }` y no procesa el cuerpo. Esto evita que un sitio externo publique mediante un `POST` simple `no-cors` o un formulario.
+
 Éxito `201`:
 
 ```json
@@ -54,7 +56,7 @@ El cliente envía `id`, `name`, `angle`, `textColor` y `colors`. No envía `crea
 - Campos prohibidos o desconocidos se rechazan con `400`; no se confía en valores enviados por el cliente para campos asignados por el servidor.
 - Un ID ya publicado devuelve `409`.
 - El cuerpo máximo es 2 KiB; excederlo devuelve `413`.
-- Límite inicial: 20 intentos `POST` por IP por hora; al excederlo, `429` con `Retry-After` y `{ "error": "..." }`. Usar la IP entregada por el host/proxy confiable, no un `X-Forwarded-For` arbitrario del cliente. Mantener el contador temporal en memoria, no persistir ni registrar IPs; empezar con una instancia. Si se escala a varias instancias, mover el límite al edge o a un contador compartido antes de hacerlo.
+- Límite inicial: 20 intentos `POST` por IP por hora; al excederlo, `429` con `Retry-After` y `{ "error": "..." }`. Por defecto la IP se toma de `RemoteAddr`, sin confiar en `X-Forwarded-For`. Si la API corre detrás de una cadena de proxies confiables, configurar `TRUSTED_PROXY_HOPS` con la cantidad exacta de saltos: la API selecciona la entrada de `X-Forwarded-For` correspondiente desde la derecha, ignora valores inyectados a la izquierda y falla cerrado a `unknown` si el header falta o es inválido. No habilitarlo si la API puede alcanzarse directamente sin esos proxies. Mantener el contador temporal en memoria, no persistir ni registrar IPs; empezar con una instancia. Si se escala a varias instancias, mover el límite al edge o a un contador compartido antes de hacerlo.
 
 ### `DELETE /shirts/{id}`
 
@@ -65,7 +67,7 @@ Header requerido: `X-Owner-Token: <ownerToken>`.
 - `401`: falta el token.
 - `403`: token incorrecto.
 - `404`: camiseta inexistente.
-- El servidor hashea el token recibido antes de compararlo; solo elimina después de validar la autoría.
+- El servidor hashea el token recibido y elimina condicionalmente por `id` y hash del token en una sola operación de repositorio; si la camiseta existe con otro token devuelve `403`, si no existe `404`. Nunca borra una camiseta con token distinto.
 
 ## Errores
 
@@ -81,7 +83,7 @@ Todos los errores con cuerpo usan `Content-Type: application/json` y la forma `{
 
 ## Diferencias conocidas con la implementación
 
-- `internal/httpapi.NewRouter` registra GET, POST y DELETE y el entrypoint lo conecta al repositorio PostgreSQL. `DATABASE_URL`, `HTTP_ADDR` y `CORS_ALLOWED_ORIGINS` se validan al iniciar; CORS no acepta comodines. El límite usa `RemoteAddr` directamente y no confía en `X-Forwarded-For`; si se despliega detrás de un proxy, la extracción de IP confiable debe configurarse antes del deploy. El limiter mantiene hasta 4096 ventanas por proceso y rechaza con `429` IPs nuevas al saturarse; revisar ese límite antes de producción. HTTPS, host externo, orígenes de la extensión publicada y backups/despliegue siguen pendientes.
+- `internal/httpapi.NewRouter` registra GET, POST y DELETE y el entrypoint lo conecta al repositorio PostgreSQL. `DATABASE_URL`, `HTTP_ADDR`, `CORS_ALLOWED_ORIGINS` y `TRUSTED_PROXY_HOPS` (0 por defecto) se validan al iniciar; CORS no acepta comodines. El límite usa `RemoteAddr` por defecto o la extracción configurada con `TRUSTED_PROXY_HOPS` según se describe arriba. El limiter mantiene hasta 4096 ventanas por proceso y rechaza con `429` IPs nuevas al saturarse; revisar ese límite antes de producción. HTTPS, host externo, orígenes de la extensión publicada y backups/despliegue siguen pendientes.
 - El adaptador HTTP del frontend ya construye el DTO público de creación, normaliza los colores de la respuesta a mayúsculas y traduce los estados HTTP a errores de aplicación diferenciados. El mock replica esas reglas.
 - El manifest de build agrega a `host_permissions` el origen configurado en `VITE_API_BASE_URL` cuando `VITE_COMMUNITY_BACKEND=http`; en modo `mock` solo conserva Haxball. El build local puede apuntar a `http://127.0.0.1:3000`; el paquete de producción debe compilarse con la URL HTTPS desplegada para no incluir hosts locales.
 - Se verificó localmente el popup real cargado en Chrome contra la API local y PostgreSQL: listar, publicar y borrar, persistencia entre procesos API y ausencia de tokens/hashes en respuestas y DOM. Las peticiones de la extensión usan `host_permissions`; el backend también admite un origen `chrome-extension://<id>` explícito en `CORS_ALLOWED_ORIGINS` si un navegador lo requiere. Falta verificar la extensión publicada con su ID definitivo, el host HTTPS real de staging y el envío de `/colors` en Haxball.

@@ -60,7 +60,7 @@ La API queda en `http://127.0.0.1:3000` y el health check en `/healthz`. Los dat
 
 Las pruebas de integración del repositorio se habilitan con `TEST_DATABASE_URL` apuntando a una base de pruebas donde el usuario pueda crear y borrar esquemas. Desde `backend/`, ejecutá `go test -count=1 -v ./internal/repository/postgres`. Cada prueba crea un esquema aislado y elimina únicamente ese esquema al terminar.
 
-El proceso local requiere `DATABASE_URL` y `CORS_ALLOWED_ORIGINS`; `HTTP_ADDR` es opcional y por defecto escucha solo en `127.0.0.1:3000`. Compose lo configura dentro del contenedor en `0.0.0.0:3000`, pero publica el puerto únicamente en loopback. Los valores de ejemplo son solo para desarrollo local, no para producción.
+El proceso local requiere `DATABASE_URL` y `CORS_ALLOWED_ORIGINS`; `HTTP_ADDR` es opcional y por defecto escucha solo en `127.0.0.1:3000`. `TRUSTED_PROXY_HOPS` es opcional y vale `0` por defecto: la API toma la IP de `RemoteAddr` para el rate limit de publicaciones. Detrás de un proxy confiable (por ejemplo en staging), configurar la cantidad exacta de saltos para leer `X-Forwarded-For`; no habilitarlo si la API puede alcanzarse directamente. Compose configura `HTTP_ADDR` dentro del contenedor en `0.0.0.0:3000`, pero publica el puerto únicamente en loopback. Los valores de ejemplo son solo para desarrollo local, no para producción.
 
 ## Integración continua
 

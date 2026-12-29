@@ -118,7 +118,7 @@ func TestShirtRepository_PersistsAcrossConnections(t *testing.T) {
 		CreatedAt:      createdAt,
 		OwnerTokenHash: "owner-token-hash",
 	}
-	if err := postgres.NewShirtRepository(firstDB).Create(want); err != nil {
+	if err := postgres.NewShirtRepository(firstDB).Create(context.Background(), want); err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
 	if err := firstDB.Close(); err != nil {
@@ -126,7 +126,7 @@ func TestShirtRepository_PersistsAcrossConnections(t *testing.T) {
 	}
 
 	secondDB := openSchemaConnection()
-	got, err := postgres.NewShirtRepository(secondDB).Get(want.ID)
+	got, err := postgres.NewShirtRepository(secondDB).Get(context.Background(), want.ID)
 	if err != nil {
 		t.Fatalf("Get() after reopening database: %v", err)
 	}

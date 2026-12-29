@@ -48,6 +48,7 @@ function errorCodeFromStatus(status: number): AppErrorCode {
   switch (status) {
     case 400:
     case 413:
+    case 415:
       return 'INVALID_INPUT'
     case 401:
       return 'UNAUTHORIZED'

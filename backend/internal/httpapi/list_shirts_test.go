@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -24,35 +25,39 @@ type listShirtsFakeRepository struct {
 	totalCalls  int
 	gotPage     int
 	gotPageSize int
+	listCtx     context.Context
+	totalCtx    context.Context
 }
 
-func (f *listShirtsFakeRepository) List(page, pageSize int) ([]domain.Shirt, error) {
+func (f *listShirtsFakeRepository) List(ctx context.Context, page, pageSize int) ([]domain.Shirt, error) {
 	f.listCalls++
 	f.gotPage = page
 	f.gotPageSize = pageSize
+	f.listCtx = ctx
 	if f.listErr != nil {
 		return nil, f.listErr
 	}
 	return f.items, nil
 }
 
-func (f *listShirtsFakeRepository) Create(domain.Shirt) error {
+func (f *listShirtsFakeRepository) Create(context.Context, domain.Shirt) error {
 	return nil
 }
 
-func (f *listShirtsFakeRepository) Total() (int, error) {
+func (f *listShirtsFakeRepository) Total(ctx context.Context) (int, error) {
 	f.totalCalls++
+	f.totalCtx = ctx
 	if f.totalErr != nil {
 		return 0, f.totalErr
 	}
 	return f.total, nil
 }
 
-func (f *listShirtsFakeRepository) Get(string) (domain.Shirt, error) {
+func (f *listShirtsFakeRepository) Get(context.Context, string) (domain.Shirt, error) {
 	return domain.Shirt{}, repository.ErrNotFound
 }
 
-func (f *listShirtsFakeRepository) Delete(string) error {
+func (f *listShirtsFakeRepository) DeleteOwned(context.Context, string, string) error {
 	return repository.ErrNotFound
 }
 
@@ -65,6 +70,7 @@ func newListShirtsHandler(repo repository.ShirtRepository) *ShirtHandler {
 		func() string {
 			return "550e8400-e29b-41d4-a716-446655440000"
 		},
+		0,
 	)
 }
 
@@ -278,6 +284,27 @@ func TestListShirts_RejectsInvalidPageSize(t *testing.T) {
 				t.Errorf("repository calls = List:%d Total:%d, want no calls", repo.listCalls, repo.totalCalls)
 			}
 		})
+	}
+}
+
+func TestListShirts_PassesRequestContextToRepository(t *testing.T) {
+	repo := &listShirtsFakeRepository{items: []domain.Shirt{}, total: 0}
+	handler := newListShirtsHandler(repo)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	request := httptest.NewRequest(http.MethodGet, "/shirts", nil).WithContext(ctx)
+	response := httptest.NewRecorder()
+
+	handler.ListShirts(response, request)
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
+	}
+	if repo.listCtx.Err() != context.Canceled {
+		t.Errorf("List context error = %v, want context.Canceled", repo.listCtx.Err())
+	}
+	if repo.totalCtx.Err() != context.Canceled {
+		t.Errorf("Total context error = %v, want context.Canceled", repo.totalCtx.Err())
 	}
 }
 
