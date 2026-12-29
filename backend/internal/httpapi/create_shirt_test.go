@@ -2,8 +2,10 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -24,31 +26,37 @@ type createShirtFakeRepository struct {
 	created    domain.Shirt
 	createErr  error
 	createCall int
+	createCtx  context.Context
 }
 
-func (f *createShirtFakeRepository) List(int, int) ([]domain.Shirt, error) {
+func (f *createShirtFakeRepository) List(context.Context, int, int) ([]domain.Shirt, error) {
 	return []domain.Shirt{}, nil
 }
 
-func (f *createShirtFakeRepository) Create(shirt domain.Shirt) error {
+func (f *createShirtFakeRepository) Create(ctx context.Context, shirt domain.Shirt) error {
 	f.createCall++
 	f.created = shirt
+	f.createCtx = ctx
 	return f.createErr
 }
 
-func (f *createShirtFakeRepository) Total() (int, error) {
+func (f *createShirtFakeRepository) Total(context.Context) (int, error) {
 	return 0, nil
 }
 
-func (f *createShirtFakeRepository) Get(string) (domain.Shirt, error) {
+func (f *createShirtFakeRepository) Get(context.Context, string) (domain.Shirt, error) {
 	return domain.Shirt{}, repository.ErrNotFound
 }
 
-func (f *createShirtFakeRepository) Delete(string) error {
+func (f *createShirtFakeRepository) DeleteOwned(context.Context, string, string) error {
 	return repository.ErrNotFound
 }
 
 func newCreateShirtHandler(repo repository.ShirtRepository) *ShirtHandler {
+	return newCreateShirtHandlerWithProxyHops(repo, 0)
+}
+
+func newCreateShirtHandlerWithProxyHops(repo repository.ShirtRepository, trustedProxyHops int) *ShirtHandler {
 	return NewShirtHandler(
 		repo,
 		func() time.Time {
@@ -57,7 +65,14 @@ func newCreateShirtHandler(repo repository.ShirtRepository) *ShirtHandler {
 		func() string {
 			return createOwnerToken
 		},
+		trustedProxyHops,
 	)
+}
+
+func newCreateRequest(body io.Reader) *http.Request {
+	request := httptest.NewRequest(http.MethodPost, "/shirts", body)
+	request.Header.Set("Content-Type", "application/json")
+	return request
 }
 
 func validCreateShirtJSON() string {
@@ -73,7 +88,7 @@ func validCreateShirtJSON() string {
 func TestCreateShirt_CreatesAndReturnsOwnerToken(t *testing.T) {
 	repo := &createShirtFakeRepository{}
 	handler := newCreateShirtHandler(repo)
-	request := httptest.NewRequest(http.MethodPost, "/shirts", strings.NewReader(validCreateShirtJSON()))
+	request := newCreateRequest(strings.NewReader(validCreateShirtJSON()))
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
 
@@ -117,6 +132,72 @@ func TestCreateShirt_CreatesAndReturnsOwnerToken(t *testing.T) {
 	}
 }
 
+func TestCreateShirt_RequiresJSONContentType(t *testing.T) {
+	tests := []struct {
+		name        string
+		contentType string
+	}{
+		{name: "missing", contentType: ""},
+		{name: "text/plain", contentType: "text/plain"},
+		{name: "form", contentType: "application/x-www-form-urlencoded"},
+		{name: "malformed", contentType: "application/json; charset"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &createShirtFakeRepository{}
+			handler := newCreateShirtHandler(repo)
+			request := httptest.NewRequest(http.MethodPost, "/shirts", strings.NewReader(validCreateShirtJSON()))
+			if tt.contentType != "" {
+				request.Header.Set("Content-Type", tt.contentType)
+			}
+			response := httptest.NewRecorder()
+
+			handler.CreateShirt(response, request)
+
+			assertErrorResponse(t, response, http.StatusUnsupportedMediaType)
+			if repo.createCall != 0 {
+				t.Errorf("Create() calls = %d, want 0", repo.createCall)
+			}
+		})
+	}
+}
+
+func TestCreateShirt_AcceptsJSONContentTypeWithCharset(t *testing.T) {
+	repo := &createShirtFakeRepository{}
+	handler := newCreateShirtHandler(repo)
+	request := newCreateRequest(strings.NewReader(validCreateShirtJSON()))
+	request.Header.Set("Content-Type", "application/json; charset=utf-8")
+	response := httptest.NewRecorder()
+
+	handler.CreateShirt(response, request)
+
+	if response.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want %d; body = %q", response.Code, http.StatusCreated, response.Body.String())
+	}
+	if repo.createCall != 1 {
+		t.Errorf("Create() calls = %d, want 1", repo.createCall)
+	}
+}
+
+func TestCreateShirt_PassesRequestContextToRepository(t *testing.T) {
+	repo := &createShirtFakeRepository{}
+	handler := newCreateShirtHandler(repo)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	request := newCreateRequest(strings.NewReader(validCreateShirtJSON())).WithContext(ctx)
+	response := httptest.NewRecorder()
+
+	handler.CreateShirt(response, request)
+
+	if repo.createCall != 1 {
+		t.Fatalf("Create() calls = %d, want 1", repo.createCall)
+	}
+	if repo.createCtx.Err() != context.Canceled {
+		t.Errorf("repository context error = %v, want context.Canceled", repo.createCtx.Err())
+	}
+}
+
 func TestCreateShirt_RejectsInvalidJSON(t *testing.T) {
 	tests := []struct {
 		name string
@@ -131,7 +212,7 @@ func TestCreateShirt_RejectsInvalidJSON(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			repo := &createShirtFakeRepository{}
 			handler := newCreateShirtHandler(repo)
-			request := httptest.NewRequest(http.MethodPost, "/shirts", strings.NewReader(tt.body))
+			request := newCreateRequest(strings.NewReader(tt.body))
 			response := httptest.NewRecorder()
 
 			handler.CreateShirt(response, request)
@@ -170,7 +251,7 @@ func TestCreateShirt_RejectsForbiddenFields(t *testing.T) {
 
 			repo := &createShirtFakeRepository{}
 			handler := newCreateShirtHandler(repo)
-			request := httptest.NewRequest(http.MethodPost, "/shirts", bytes.NewReader(body))
+			request := newCreateRequest(bytes.NewReader(body))
 			response := httptest.NewRecorder()
 
 			handler.CreateShirt(response, request)
@@ -189,7 +270,7 @@ func TestCreateShirt_RejectsNameWithSurroundingWhitespace(t *testing.T) {
 			body := strings.Replace(validCreateShirtJSON(), `"Classic"`, `"`+name+`"`, 1)
 			repo := &createShirtFakeRepository{}
 			handler := newCreateShirtHandler(repo)
-			request := httptest.NewRequest(http.MethodPost, "/shirts", strings.NewReader(body))
+			request := newCreateRequest(strings.NewReader(body))
 			response := httptest.NewRecorder()
 
 			handler.CreateShirt(response, request)
@@ -206,7 +287,7 @@ func TestCreateShirt_RejectsBodyLargerThan2KiB(t *testing.T) {
 	body := validCreateShirtJSON() + strings.Repeat(" ", maxBodyLength)
 	repo := &createShirtFakeRepository{}
 	handler := newCreateShirtHandler(repo)
-	request := httptest.NewRequest(http.MethodPost, "/shirts", strings.NewReader(body))
+	request := newCreateRequest(strings.NewReader(body))
 	response := httptest.NewRecorder()
 
 	handler.CreateShirt(response, request)
@@ -222,7 +303,7 @@ func TestCreateShirt_AllowsBodyAt2KiB(t *testing.T) {
 	body += strings.Repeat(" ", maxBodyLength-len(body))
 	repo := &createShirtFakeRepository{}
 	handler := newCreateShirtHandler(repo)
-	request := httptest.NewRequest(http.MethodPost, "/shirts", strings.NewReader(body))
+	request := newCreateRequest(strings.NewReader(body))
 	response := httptest.NewRecorder()
 
 	handler.CreateShirt(response, request)
@@ -237,7 +318,7 @@ func TestCreateShirt_LimitsAttemptsPerIP(t *testing.T) {
 	handler := newCreateShirtHandler(repo)
 
 	for attempt := 1; attempt <= publishRequestLimit; attempt++ {
-		request := httptest.NewRequest(http.MethodPost, "/shirts", strings.NewReader(validCreateShirtJSON()))
+		request := newCreateRequest(strings.NewReader(validCreateShirtJSON()))
 		request.RemoteAddr = "192.0.2.10:12345"
 		response := httptest.NewRecorder()
 		handler.CreateShirt(response, request)
@@ -246,7 +327,7 @@ func TestCreateShirt_LimitsAttemptsPerIP(t *testing.T) {
 		}
 	}
 
-	request := httptest.NewRequest(http.MethodPost, "/shirts", strings.NewReader(validCreateShirtJSON()))
+	request := newCreateRequest(strings.NewReader(validCreateShirtJSON()))
 	request.RemoteAddr = "192.0.2.10:54321"
 	response := httptest.NewRecorder()
 	handler.CreateShirt(response, request)
@@ -260,18 +341,53 @@ func TestCreateShirt_LimitsAttemptsPerIP(t *testing.T) {
 func TestCreateShirt_RateLimitIsPerIP(t *testing.T) {
 	handler := newCreateShirtHandler(&createShirtFakeRepository{})
 	for attempt := 0; attempt < publishRequestLimit; attempt++ {
-		request := httptest.NewRequest(http.MethodPost, "/shirts", strings.NewReader(validCreateShirtJSON()))
+		request := newCreateRequest(strings.NewReader(validCreateShirtJSON()))
 		request.RemoteAddr = "192.0.2.10:12345"
 		response := httptest.NewRecorder()
 		handler.CreateShirt(response, request)
 	}
 
-	request := httptest.NewRequest(http.MethodPost, "/shirts", strings.NewReader(validCreateShirtJSON()))
+	request := newCreateRequest(strings.NewReader(validCreateShirtJSON()))
 	request.RemoteAddr = "192.0.2.11:12345"
 	response := httptest.NewRecorder()
 	handler.CreateShirt(response, request)
 	if response.Code != http.StatusCreated {
 		t.Fatalf("second IP status = %d, want %d", response.Code, http.StatusCreated)
+	}
+}
+
+func TestCreateShirt_TrustedProxyRateLimitUsesForwardedClientIP(t *testing.T) {
+	handler := newCreateShirtHandlerWithProxyHops(&createShirtFakeRepository{}, 1)
+
+	for attempt := 1; attempt <= publishRequestLimit; attempt++ {
+		spoofed := "192.0.2.1"
+		if attempt%2 == 0 {
+			spoofed = "192.0.2.2"
+		}
+		request := newCreateRequest(strings.NewReader(validCreateShirtJSON()))
+		request.RemoteAddr = "10.0.0.1:12345"
+		request.Header.Set("X-Forwarded-For", spoofed+", 203.0.113.10")
+		response := httptest.NewRecorder()
+		handler.CreateShirt(response, request)
+		if response.Code != http.StatusCreated {
+			t.Fatalf("attempt %d status = %d, want %d; body = %q", attempt, response.Code, http.StatusCreated, response.Body.String())
+		}
+	}
+
+	request := newCreateRequest(strings.NewReader(validCreateShirtJSON()))
+	request.RemoteAddr = "10.0.0.1:54321"
+	request.Header.Set("X-Forwarded-For", "198.51.100.1, 203.0.113.10")
+	response := httptest.NewRecorder()
+	handler.CreateShirt(response, request)
+	assertErrorResponse(t, response, http.StatusTooManyRequests)
+
+	request = newCreateRequest(strings.NewReader(validCreateShirtJSON()))
+	request.RemoteAddr = "10.0.0.1:54321"
+	request.Header.Set("X-Forwarded-For", "203.0.113.10, 203.0.113.11")
+	response = httptest.NewRecorder()
+	handler.CreateShirt(response, request)
+	if response.Code != http.StatusCreated {
+		t.Fatalf("second forwarded IP status = %d, want %d; body = %q", response.Code, http.StatusCreated, response.Body.String())
 	}
 }
 
@@ -303,7 +419,7 @@ func TestCreateShirt_ValidationErrorReturnsBadRequest(t *testing.T) {
 
 			repo := &createShirtFakeRepository{}
 			handler := newCreateShirtHandler(repo)
-			request := httptest.NewRequest(http.MethodPost, "/shirts", bytes.NewReader(body))
+			request := newCreateRequest(bytes.NewReader(body))
 			response := httptest.NewRecorder()
 
 			handler.CreateShirt(response, request)
@@ -320,7 +436,7 @@ func TestCreateShirt_AlreadyExistingIDReturnsConflict(t *testing.T) {
 	const internalMessage = "duplicate ID details"
 	repo := &createShirtFakeRepository{createErr: errors.Join(repository.ErrAlreadyExists, errors.New(internalMessage))}
 	handler := newCreateShirtHandler(repo)
-	request := httptest.NewRequest(http.MethodPost, "/shirts", strings.NewReader(validCreateShirtJSON()))
+	request := newCreateRequest(strings.NewReader(validCreateShirtJSON()))
 	response := httptest.NewRecorder()
 
 	handler.CreateShirt(response, request)
@@ -335,7 +451,7 @@ func TestCreateShirt_UnknownRepositoryErrorReturnsInternalServerError(t *testing
 	const internalMessage = "database connection details"
 	repo := &createShirtFakeRepository{createErr: errors.New(internalMessage)}
 	handler := newCreateShirtHandler(repo)
-	request := httptest.NewRequest(http.MethodPost, "/shirts", strings.NewReader(validCreateShirtJSON()))
+	request := newCreateRequest(strings.NewReader(validCreateShirtJSON()))
 	response := httptest.NewRecorder()
 
 	handler.CreateShirt(response, request)

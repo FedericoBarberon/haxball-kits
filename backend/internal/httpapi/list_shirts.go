@@ -43,7 +43,7 @@ func (h *ShirtHandler) ListShirts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	shirts, err := h.repo.List(page, pageSize)
+	shirts, err := h.repo.List(r.Context(), page, pageSize)
 	if err != nil {
 		logInternalError("list shirts", err)
 		setResponse(w, http.StatusInternalServerError, newApiError("internal server error").toJSON())
@@ -55,7 +55,7 @@ func (h *ShirtHandler) ListShirts(w http.ResponseWriter, r *http.Request) {
 		apiShirts[i] = apiShirtFromShirt(shirts[i])
 	}
 
-	total, err := h.repo.Total()
+	total, err := h.repo.Total(r.Context())
 	if err != nil {
 		logInternalError("count shirts", err)
 		setResponse(w, http.StatusInternalServerError, newApiError("internal server error").toJSON())

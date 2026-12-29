@@ -56,6 +56,7 @@ func run(ctx context.Context, getenv func(string) string) error {
 		postgres.NewShirtRepository(db),
 		time.Now,
 		func() string { return uuid.New().String() },
+		cfg.trustedProxyHops,
 	)
 	mux := http.NewServeMux()
 	mux.Handle("/", httpapi.NewRouter(shirtHandler))

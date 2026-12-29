@@ -1,22 +1,24 @@
 package repository
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"haxball-kits/internal/domain"
 )
 
 type ShirtRepository interface {
-	List(page, pageSize int) ([]domain.Shirt, error)
-	Create(s domain.Shirt) error
-	Total() (int, error)
-	Get(id string) (domain.Shirt, error)
-	Delete(id string) error
+	List(ctx context.Context, page, pageSize int) ([]domain.Shirt, error)
+	Create(ctx context.Context, s domain.Shirt) error
+	Total(ctx context.Context) (int, error)
+	Get(ctx context.Context, id string) (domain.Shirt, error)
+	DeleteOwned(ctx context.Context, id, ownerTokenHash string) error
 }
 
 var (
 	ErrNotFound      = errors.New("Shirt not found")
 	ErrAlreadyExists = errors.New("Shirt already exists")
+	ErrNotOwner      = errors.New("Shirt is not owned by the provided token")
 )
 
 type UnknownError struct {

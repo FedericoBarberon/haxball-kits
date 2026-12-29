@@ -9,6 +9,7 @@ import (
 	"haxball-kits/internal/repository"
 	"haxball-kits/internal/security"
 	"io"
+	"mime"
 	"net/http"
 	"strconv"
 	"time"
@@ -40,7 +41,13 @@ func (r TokenResponse) toJSON() []byte {
 func (h *ShirtHandler) CreateShirt(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
-	allowed, retryAfter := h.publishRateLimiter.allow(clientIPFromRemoteAddr(r.RemoteAddr))
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || mediaType != "application/json" {
+		setResponse(w, http.StatusUnsupportedMediaType, newApiError("Content-Type must be application/json").toJSON())
+		return
+	}
+
+	allowed, retryAfter := h.publishRateLimiter.allow(clientIPFromRequest(r, h.trustedProxyHops))
 	if !allowed {
 		retryAfterSeconds := (retryAfter + time.Second - 1) / time.Second
 		w.Header().Set("Retry-After", strconv.FormatInt(int64(retryAfterSeconds), 10))
@@ -93,7 +100,7 @@ func (h *ShirtHandler) CreateShirt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = h.repo.Create(shirt)
+	err = h.repo.Create(r.Context(), shirt)
 	if err != nil {
 		if errors.Is(err, repository.ErrAlreadyExists) {
 			setResponse(w, http.StatusConflict, newApiError("id already exists").toJSON())

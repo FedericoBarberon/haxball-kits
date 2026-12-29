@@ -14,6 +14,7 @@ type config struct {
 	databaseURL        string
 	httpAddr           string
 	corsAllowedOrigins []string
+	trustedProxyHops   int
 }
 
 func loadConfig(getenv func(string) string) (config, error) {
@@ -39,11 +40,29 @@ func loadConfig(getenv func(string) string) (config, error) {
 		return config{}, err
 	}
 
+	trustedProxyHops, err := parseTrustedProxyHops(getenv("TRUSTED_PROXY_HOPS"))
+	if err != nil {
+		return config{}, err
+	}
+
 	return config{
 		databaseURL:        databaseURL,
 		httpAddr:           httpAddr,
 		corsAllowedOrigins: allowedOrigins,
+		trustedProxyHops:   trustedProxyHops,
 	}, nil
+}
+
+func parseTrustedProxyHops(raw string) (int, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0, nil
+	}
+	hops, err := strconv.Atoi(raw)
+	if err != nil || hops < 0 || hops > 10 {
+		return 0, fmt.Errorf("TRUSTED_PROXY_HOPS must be an integer between 0 and 10")
+	}
+	return hops, nil
 }
 
 func validateHTTPAddr(addr string) error {

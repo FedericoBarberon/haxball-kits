@@ -9,6 +9,7 @@ func TestLoadConfig_UsesAddressDefaultAndParsesOrigins(t *testing.T) {
 	values := map[string]string{
 		"DATABASE_URL":         "postgres://local:dev-only@db:5432/haxball_kits?sslmode=disable",
 		"CORS_ALLOWED_ORIGINS": "http://localhost:5173, chrome-extension://abc123",
+		"TRUSTED_PROXY_HOPS":   " 1 ",
 	}
 
 	got, err := loadConfig(func(key string) string { return values[key] })
@@ -20,6 +21,34 @@ func TestLoadConfig_UsesAddressDefaultAndParsesOrigins(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got.corsAllowedOrigins, []string{"http://localhost:5173", "chrome-extension://abc123"}) {
 		t.Errorf("corsAllowedOrigins = %#v", got.corsAllowedOrigins)
+	}
+	if got.trustedProxyHops != 1 {
+		t.Errorf("trustedProxyHops = %d, want 1", got.trustedProxyHops)
+	}
+}
+
+func TestLoadConfig_DefaultsTrustedProxyHopsToZero(t *testing.T) {
+	values := map[string]string{
+		"DATABASE_URL":         "postgres://local:dev-only@db:5432/haxball_kits?sslmode=disable",
+		"CORS_ALLOWED_ORIGINS": "http://localhost:5173",
+	}
+
+	got, err := loadConfig(func(key string) string { return values[key] })
+	if err != nil {
+		t.Fatalf("loadConfig() error = %v", err)
+	}
+	if got.trustedProxyHops != 0 {
+		t.Errorf("trustedProxyHops = %d, want 0", got.trustedProxyHops)
+	}
+}
+
+func TestParseTrustedProxyHops_RejectsInvalidValues(t *testing.T) {
+	for _, raw := range []string{"-1", "11", "abc", "1.5"} {
+		t.Run(raw, func(t *testing.T) {
+			if _, err := parseTrustedProxyHops(raw); err == nil {
+				t.Errorf("parseTrustedProxyHops(%q) error = nil", raw)
+			}
+		})
 	}
 }
 

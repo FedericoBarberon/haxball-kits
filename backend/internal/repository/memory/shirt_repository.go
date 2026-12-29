@@ -1,6 +1,7 @@
 package memory
 
 import (
+	"context"
 	"haxball-kits/internal/domain"
 	"haxball-kits/internal/repository"
 	"slices"
@@ -16,7 +17,7 @@ func NewShirtRepository() repository.ShirtRepository {
 	return &ShirtRepository{}
 }
 
-func (r *ShirtRepository) List(page, pageSize int) ([]domain.Shirt, error) {
+func (r *ShirtRepository) List(_ context.Context, page, pageSize int) ([]domain.Shirt, error) {
 	start := (page - 1) * pageSize
 	end := min(start+pageSize, len(r.shirts))
 
@@ -31,7 +32,7 @@ func (r *ShirtRepository) List(page, pageSize int) ([]domain.Shirt, error) {
 	return shirts, nil
 }
 
-func (r *ShirtRepository) Create(s domain.Shirt) error {
+func (r *ShirtRepository) Create(_ context.Context, s domain.Shirt) error {
 	i := slices.IndexFunc(r.shirts, func(s1 domain.Shirt) bool { return s1.ID == s.ID })
 
 	if i != -1 {
@@ -46,11 +47,11 @@ func (r *ShirtRepository) Create(s domain.Shirt) error {
 	return nil
 }
 
-func (r *ShirtRepository) Total() (int, error) {
+func (r *ShirtRepository) Total(_ context.Context) (int, error) {
 	return len(r.shirts), nil
 }
 
-func (r *ShirtRepository) Get(id string) (domain.Shirt, error) {
+func (r *ShirtRepository) Get(_ context.Context, id string) (domain.Shirt, error) {
 	i := slices.IndexFunc(r.shirts, func(s domain.Shirt) bool { return s.ID == id })
 
 	if i == -1 {
@@ -59,11 +60,15 @@ func (r *ShirtRepository) Get(id string) (domain.Shirt, error) {
 
 	return r.shirts[i].Clone(), nil
 }
-func (r *ShirtRepository) Delete(id string) error {
+
+func (r *ShirtRepository) DeleteOwned(_ context.Context, id, ownerTokenHash string) error {
 	i := slices.IndexFunc(r.shirts, func(s domain.Shirt) bool { return s.ID == id })
 
 	if i == -1 {
 		return repository.ErrNotFound
+	}
+	if !r.shirts[i].OwnedBy(ownerTokenHash) {
+		return repository.ErrNotOwner
 	}
 
 	r.shirts = slices.Delete(r.shirts, i, i+1)

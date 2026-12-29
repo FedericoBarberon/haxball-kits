@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"context"
 	"io/fs"
 	"math"
 	"strconv"
@@ -8,7 +9,7 @@ import (
 )
 
 func TestList_ZeroPageSizeReturnsNonNilEmptySlice(t *testing.T) {
-	shirts, err := NewShirtRepository(nil).List(1, 0)
+	shirts, err := NewShirtRepository(nil).List(context.Background(), 1, 0)
 	if err != nil {
 		t.Fatalf("List() error = %v, want nil", err)
 	}
@@ -25,7 +26,7 @@ func TestList_OffsetOverflowReturnsNonNilEmptySlice(t *testing.T) {
 		t.Skip("int64 pagination overflow is not reachable with 32-bit int values")
 	}
 
-	shirts, err := NewShirtRepository(nil).List(math.MaxInt, math.MaxInt)
+	shirts, err := NewShirtRepository(nil).List(context.Background(), math.MaxInt, math.MaxInt)
 	if err != nil {
 		t.Fatalf("List() error = %v, want nil", err)
 	}
