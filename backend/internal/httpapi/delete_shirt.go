@@ -1,9 +1,7 @@
 package httpapi
 
 import (
-	"errors"
 	"haxball-kits/internal/domain"
-	"haxball-kits/internal/repository"
 	"haxball-kits/internal/security"
 	"net/http"
 )
@@ -40,14 +38,4 @@ func (h *ShirtHandler) DeleteShirt(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
-}
-
-func writeRepositoryError(w http.ResponseWriter, operation string, err error) {
-	w.Header().Set("Content-Type", "application/json")
-	if errors.Is(err, repository.ErrNotFound) {
-		setResponse(w, http.StatusNotFound, newApiError("shirt not found").toJSON())
-		return
-	}
-	logInternalError(operation, err)
-	setResponse(w, http.StatusInternalServerError, newApiError("internal server error").toJSON())
 }
