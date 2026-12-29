@@ -109,7 +109,7 @@ Cada chunk termina con verificaciones, diff revisado, resumen y pendientes expl�
 - [x] Ejecutar `gofmt` y `go test ./...` del backend en CI.
 - [x] Incluir PostgreSQL 17 como servicio efímero para correr las pruebas de integración con `TEST_DATABASE_URL`; sin deploy desde CI.
 
-**Verificación:** pendiente de la ejecución del workflow en la PR; validación local de YAML y de los comandos equivalentes contra PostgreSQL local.
+**Verificación:** el workflow `CI` de la PR #6 pasó en GitHub Actions (jobs Frontend y Backend, con PostgreSQL 17 efímero). En local también pasaron `npm ci`, `npm test`, `npm run typecheck`, `npm run lint`, `gofmt -l .`, `go test -count=1 ./...` y la suite de integración contra PostgreSQL.
 
 **Salida:** cada push a `main` y cada PR ejecutan las verificaciones de frontend y backend, incluidas las pruebas de integración aisladas con PostgreSQL.
 
