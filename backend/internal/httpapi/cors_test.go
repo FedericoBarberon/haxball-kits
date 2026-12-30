@@ -72,6 +72,25 @@ func TestCORSHandler_AllowsConfiguredChromeExtensionOrigin(t *testing.T) {
 	}
 }
 
+func TestCORSHandler_AllowsConfiguredMozExtensionOrigin(t *testing.T) {
+	const origin = "moz-extension://6f1b0c1e-4a3d-4fd8-9b2c-8d7e6f5a4b3c"
+	handler := NewCORSHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}), []string{origin})
+	request := httptest.NewRequest(http.MethodGet, "/shirts", nil)
+	request.Header.Set("Origin", origin)
+	response := httptest.NewRecorder()
+
+	handler.ServeHTTP(response, request)
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
+	}
+	if got := response.Header().Get("Access-Control-Allow-Origin"); got != origin {
+		t.Errorf("Access-Control-Allow-Origin = %q, want %q", got, origin)
+	}
+}
+
 func TestCORSHandler_DoesNotAllowUnconfiguredOrigin(t *testing.T) {
 	handler := NewCORSHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)

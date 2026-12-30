@@ -1,9 +1,9 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AsyncStorage } from './storage/storage'
 import { LocalStorageFavoritesRepository, LocalStorageShirtRepository } from './storage/localStorageRepositories'
 import { MockCommunityService } from './community/mockCommunityService'
 import { HttpCommunityService } from './community/httpCommunityService'
-import { ChromeGameBridge, type ChromeApi } from './game/chromeGameBridge'
+import { ChromeGameBridge, hasExtensionScripting, type ChromeApi } from './game/chromeGameBridge'
 import type { OwnShirt } from '../domain/shirt'
 
 function memoryStorage(): AsyncStorage & { values: Map<string, string> } {
@@ -26,6 +26,10 @@ const shirt: OwnShirt = {
   createdAt: 20,
   published: false,
 }
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 describe('infrastructure adapters', () => {
   it('returns an empty list for missing or corrupt local data', async () => {
@@ -225,7 +229,33 @@ describe('infrastructure adapters', () => {
       .toEqual({ ok: false, reason: 'CHAT_NOT_FOUND' })
   })
 
-  it('returns UNEXPECTED when Chrome execution throws', async () => {
+  it('uses the WebExtension browser namespace when available', async () => {
+    const executeScript = vi.fn(async () => [{ result: { found: true, sent: true } }])
+    const api: ChromeApi = {
+      tabs: { query: vi.fn(async () => [{ id: 7, url: 'https://www.haxball.com/play' }]) },
+      scripting: { executeScript },
+    }
+    vi.stubGlobal('browser', api)
+    vi.stubGlobal('chrome', undefined)
+
+    const bridge = new ChromeGameBridge()
+    expect(hasExtensionScripting()).toBe(true)
+    expect(await bridge.sendChatCommand('/colors red 0 FF0000 FFFFFF')).toEqual({ ok: true })
+    expect(executeScript).toHaveBeenCalledOnce()
+  })
+
+  it('falls back to chrome when browser is unavailable', () => {
+    const api: ChromeApi = {
+      tabs: { query: vi.fn(async () => []) },
+      scripting: { executeScript: vi.fn(async () => []) },
+    }
+    vi.stubGlobal('browser', undefined)
+    vi.stubGlobal('chrome', api)
+
+    expect(hasExtensionScripting()).toBe(true)
+  })
+
+  it('returns UNEXPECTED when extension execution throws', async () => {
     const api: ChromeApi = {
       tabs: { query: vi.fn(async () => [{ id: 7, url: 'https://haxball.com/play' }]) },
       scripting: { executeScript: vi.fn(async () => { throw new Error('permission denied') }) },

@@ -38,7 +38,7 @@ npm run lint
 npm run build
 ```
 
-El build genera `frontend/dist/`, ignorado por Git. Para validar el build sin sobrescribir artefactos locales, usar una salida temporal con `npx vite build --outDir /tmp/hk-build --emptyOutDir`. Para cargar la extensión: abrir `chrome://extensions`, habilitar modo desarrollador y elegir **Cargar descomprimida** apuntando a la carpeta compilada. Para probar el flujo integrado localmente, compilar con `VITE_COMMUNITY_BACKEND=http` y `VITE_API_BASE_URL=http://127.0.0.1:3000`; los orígenes de Vite para desarrollo son `http://localhost:5173` y `http://127.0.0.1:5173` según `.env.example`.
+El build genera `frontend/dist/`, ignorado por Git. Para validar el build sin sobrescribir artefactos locales, usar una salida temporal con `npx vite build --outDir /tmp/hk-build --emptyOutDir`. Para cargar la extensión en Chrome: abrir `chrome://extensions`, habilitar modo desarrollador y elegir **Cargar descomprimida** apuntando a la carpeta compilada. En Firefox: abrir `about:debugging#/runtime/this-firefox`, elegir **Cargar complemento temporal** y seleccionar el `manifest.json` de esa carpeta (si hace falta CORS, agregar `moz-extension://<uuid>` a `CORS_ALLOWED_ORIGINS`). Para probar el flujo integrado localmente, compilar con `VITE_COMMUNITY_BACKEND=http` y `VITE_API_BASE_URL=http://127.0.0.1:3000`; los orígenes de Vite para desarrollo son `http://localhost:5173` y `http://127.0.0.1:5173` según `.env.example`.
 
 ## Desarrollo del backend
 
