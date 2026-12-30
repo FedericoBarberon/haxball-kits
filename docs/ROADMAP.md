@@ -113,7 +113,7 @@ Cada chunk termina con verificaciones, diff revisado, resumen y pendientes expl�
 
 **Salida:** cada push a `main` y cada PR ejecutan las verificaciones de frontend y backend, incluidas las pruebas de integración aisladas con PostgreSQL.
 
-### 6.1 Hardening de seguridad previo a staging — PR #7 abierta
+### 6.1 Hardening de seguridad previo a staging — completado (PR #7, merge de94aaa)
 
 - [x] Exigir `Content-Type: application/json` en `POST /shirts` (`415` si falta o es distinto) para bloquear publicaciones simples cross-origin.
 - [x] Propagar el contexto del request a todas las operaciones del repositorio para cancelar consultas si se corta la petición.
@@ -124,6 +124,17 @@ Cada chunk termina con verificaciones, diff revisado, resumen y pendientes expl�
 **Verificación:** backend `go test -count=1 ./...` con `TEST_DATABASE_URL` (incluye contrato y persistencia PostgreSQL), `go vet ./...`, `gofmt -l .`; frontend `npm test` (38 tests), `npm run typecheck` y `npm run lint` (solo warnings preexistentes). Smoke test real contra PostgreSQL: `415` sin `Content-Type` o con `text/plain`, `201` con JSON, `403` con token incorrecto, `204` con token correcto, `404` al repetir el borrado, lista vacía y logs sin tokens. No se repitió la prueba manual del popup en Chrome porque la respuesta pública y el flujo de éxito no cambiaron.
 
 **Salida:** backend listo para exponerse detrás de un proxy confiable en staging; el límite de almacenamiento/moderación y los backups/operación quedan para el chunk 8.
+
+### 6.2 Compatibilidad con Firefox — PR abierta
+
+- [x] Aceptar orígenes explícitos `moz-extension://<uuid>` en `CORS_ALLOWED_ORIGINS` y cubrirlos con pruebas de config y CORS.
+- [x] Agregar `browser_specific_settings.gecko` al manifest para cargar el complemento MV3 en Firefox.
+- [x] Usar la API `browser` con respaldo en `chrome` para consultar la pestaña activa e inyectar el comando en el juego.
+- [x] Documentar carga temporal en Firefox, CORS del origen `moz-extension` y estado de verificación manual.
+
+**Verificación:** backend `gofmt -l .`, `go vet ./...` y `go test -count=1 ./...`; frontend `npm test`, `npm run typecheck`, `npm run lint` y build temporal revisando `manifest.json`. La prueba manual en Firefox/Haxball contra el API local queda pendiente.
+
+**Salida:** el mismo build puede cargarse como extensión temporal en Firefox y la API acepta su origen de extensión en CORS.
 
 ### 7. Deploy a staging
 

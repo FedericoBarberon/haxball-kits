@@ -8,7 +8,7 @@ import (
 func TestLoadConfig_UsesAddressDefaultAndParsesOrigins(t *testing.T) {
 	values := map[string]string{
 		"DATABASE_URL":         "postgres://local:dev-only@db:5432/haxball_kits?sslmode=disable",
-		"CORS_ALLOWED_ORIGINS": "http://localhost:5173, chrome-extension://abc123",
+		"CORS_ALLOWED_ORIGINS": "http://localhost:5173, chrome-extension://abc123, moz-extension://6f1b0c1e-4a3d-4fd8-9b2c-8d7e6f5a4b3c",
 		"TRUSTED_PROXY_HOPS":   " 1 ",
 	}
 
@@ -19,7 +19,11 @@ func TestLoadConfig_UsesAddressDefaultAndParsesOrigins(t *testing.T) {
 	if got.httpAddr != "127.0.0.1:3000" {
 		t.Errorf("httpAddr = %q, want %q", got.httpAddr, "127.0.0.1:3000")
 	}
-	if !reflect.DeepEqual(got.corsAllowedOrigins, []string{"http://localhost:5173", "chrome-extension://abc123"}) {
+	if !reflect.DeepEqual(got.corsAllowedOrigins, []string{
+		"http://localhost:5173",
+		"chrome-extension://abc123",
+		"moz-extension://6f1b0c1e-4a3d-4fd8-9b2c-8d7e6f5a4b3c",
+	}) {
 		t.Errorf("corsAllowedOrigins = %#v", got.corsAllowedOrigins)
 	}
 	if got.trustedProxyHops != 1 {
@@ -93,7 +97,7 @@ func TestLoadConfig_RequiresExplicitCORSOrigins(t *testing.T) {
 }
 
 func TestParseAllowedOrigins_RejectsWildcardAndPaths(t *testing.T) {
-	for _, raw := range []string{"*", "https://*.example.com", "https://example.com:99999", "https://example.com/", "https://example.com/path", "file://example.com"} {
+	for _, raw := range []string{"*", "https://*.example.com", "https://example.com:99999", "https://example.com/", "https://example.com/path", "file://example.com", "moz-extension://6f1b0c1e-4a3d-4fd8-9b2c-8d7e6f5a4b3c/"} {
 		t.Run(raw, func(t *testing.T) {
 			if _, err := parseAllowedOrigins(raw); err == nil {
 				t.Errorf("parseAllowedOrigins(%q) error = nil", raw)

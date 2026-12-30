@@ -1,7 +1,7 @@
 import type { ShirtUseCaseDependencies } from './application/shirtUseCases'
 import { HttpCommunityService } from './infrastructure/community/httpCommunityService'
 import { MockCommunityService } from './infrastructure/community/mockCommunityService'
-import { ChromeGameBridge, hasChromeScripting } from './infrastructure/game/chromeGameBridge'
+import { ChromeGameBridge, hasExtensionScripting } from './infrastructure/game/chromeGameBridge'
 import { ConsoleGameBridge } from './infrastructure/game/consoleGameBridge'
 import { LocalStorageFavoritesRepository, LocalStorageShirtRepository } from './infrastructure/storage/localStorageRepositories'
 
@@ -20,5 +20,5 @@ export const dependencies: ShirtUseCaseDependencies = {
   shirts: new LocalStorageShirtRepository(),
   favorites: new LocalStorageFavoritesRepository(),
   community: createCommunityService(),
-  game: hasChromeScripting() ? new ChromeGameBridge() : new ConsoleGameBridge(),
+  game: hasExtensionScripting() ? new ChromeGameBridge() : new ConsoleGameBridge(),
 }

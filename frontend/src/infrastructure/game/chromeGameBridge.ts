@@ -25,7 +25,7 @@ interface InjectedResult {
 export const CHAT_INPUT_SELECTOR = 'input[data-hook="input"]'
 
 function injectedSendChat(command: string): InjectedResult {
-  // Keep this function self-contained: Chrome serializes it before injecting it into each frame.
+  // Keep this function self-contained: the browser serializes it before injecting it into each frame.
   const input = document.querySelector('input[data-hook="input"]') ?? document.querySelector('input')
   if (!(input instanceof HTMLInputElement)) return { found: false, sent: false }
 
@@ -39,12 +39,16 @@ function injectedSendChat(command: string): InjectedResult {
   return { found: true, sent: true }
 }
 
+function resolveExtensionApi(): ChromeApi | undefined {
+  const globals = globalThis as typeof globalThis & { browser?: ChromeApi; chrome?: ChromeApi }
+  return globals.browser ?? globals.chrome
+}
+
 export class ChromeGameBridge implements GameBridge {
   private readonly chromeApi: ChromeApi
 
   constructor(chromeApi?: ChromeApi) {
-    const browserChrome = (globalThis as typeof globalThis & { chrome?: ChromeApi }).chrome
-    this.chromeApi = chromeApi ?? browserChrome ?? {
+    this.chromeApi = chromeApi ?? resolveExtensionApi() ?? {
       tabs: { query: async () => [] },
       scripting: { executeScript: async () => [] },
     }
@@ -74,7 +78,6 @@ export class ChromeGameBridge implements GameBridge {
 
 }
 
-export function hasChromeScripting(): boolean {
-  const browserChrome = (globalThis as typeof globalThis & { chrome?: ChromeApi }).chrome
-  return Boolean(browserChrome?.scripting)
+export function hasExtensionScripting(): boolean {
+  return Boolean(resolveExtensionApi()?.scripting)
 }

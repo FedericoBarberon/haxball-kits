@@ -112,8 +112,8 @@ func validateOrigin(origin string) error {
 			return fmt.Errorf("CORS_ALLOWED_ORIGINS contains an invalid port")
 		}
 	}
-	if parsed.Scheme != "http" && parsed.Scheme != "https" && parsed.Scheme != "chrome-extension" {
-		return fmt.Errorf("CORS_ALLOWED_ORIGINS supports only http, https, and chrome-extension origins")
+	if parsed.Scheme != "http" && parsed.Scheme != "https" && parsed.Scheme != "chrome-extension" && parsed.Scheme != "moz-extension" {
+		return fmt.Errorf("CORS_ALLOWED_ORIGINS supports only http, https, chrome-extension, and moz-extension origins")
 	}
 	if origin != parsed.Scheme+"://"+parsed.Host {
 		return fmt.Errorf("CORS_ALLOWED_ORIGINS entries must be origins without paths or trailing slashes")
