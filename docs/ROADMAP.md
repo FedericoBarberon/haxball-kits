@@ -10,7 +10,7 @@ Lanzar la extensión de Chrome con una comunidad respaldada por un backend real,
 
 - El frontend funciona con el servicio mock y con el adaptador HTTP integrado al backend local; el build de la extensión agrega a `host_permissions` el origen configurado en `VITE_API_BASE_URL`. El backend tiene repositorios en memoria y PostgreSQL; el entrypoint local usa PostgreSQL y el Compose de desarrollo quedó implementado en el chunk 4. GitHub Actions ejecuta las verificaciones del frontend y del backend con PostgreSQL 17. El backend incorpora el hardening de seguridad previo a staging (validación de `Content-Type`, contexto de request, borrado atómico y `TRUSTED_PROXY_HOPS`).
 - Diferencias conocidas de API están anotadas en [`API.md`](API.md): el host HTTPS desplegado, los orígenes de la extensión publicada, el despliegue y los backups siguen pendientes.
-- PostgreSQL está confirmado como la base de datos de producción. Para **staging** el usuario eligió **Render**; su PostgreSQL Free expira a los 30 días y su instancia free duerme, así que sirve para validar el flujo pero no alcanza para producción sin un plan pago u otra alternativa.
+- PostgreSQL está confirmado como la base de datos de producción. Para **staging** el usuario eligió **Neon** para PostgreSQL y **Render** solo para la API; Neon Free tiene scale-to-zero y límites de almacenamiento/cómputo, y Render free duerme, así que sirven para validar el flujo pero no garantizan disponibilidad continua ni backups de producción.
 - Antes de retomar, ejecutar `git status` y revisar el trabajo local. El usuario confirmó que la eliminación de `backend/docs/TEST_SPEC.md` es intencional. El `backend/main.go` local se integró al chunk 4 con autorización del usuario. **No descartar ni sobrescribir otros cambios locales sin autorización.**
 
 ## Decisiones de infraestructura pendientes
@@ -32,7 +32,7 @@ Investigación de fuentes oficiales a fecha **2026-12-28**. Los límites pueden 
 
 SQLite puede ser adecuado para un sitio de poco tráfico, pero solo con almacenamiento persistente, un proceso/host coordinando la DB y una política de backups. SQLite permite muchas lecturas, pero un solo escritor a la vez. [SQLite: usos apropiados](https://sqlite.org/whentouse.html), [WAL](https://www.sqlite.org/wal.html).
 
-**Proveedor de staging decidido: Render.** Se usa para validar el flujo desplegado; por expiración del PostgreSQL Free y suspensión de instancias, no se asume como proveedor de producción. El proveedor de producción y la estrategia de backups siguen abiertos; si se avanza con Render en producción habría que aceptar un plan pago. Publicar en Chrome Web Store además requiere una tarifa única de registro de desarrollador; [documentación oficial](https://developer.chrome.com/docs/webstore/register).
+**Proveedor de staging decidido: Neon (PostgreSQL) + Render (API).** La base se aloja en Neon y en Render corre solo el contenedor de la API, sin PostgreSQL de Render. Se usa para validar el flujo desplegado; por scale-to-zero de Neon, suspensión de instancias free de Render y límites/expiración de planes gratuitos, no se asume como proveedor de producción. El proveedor de producción y la estrategia de backups siguen abiertos; si se avanza con Neon/Render en producción habría que evaluar planes pagos y retención de backups. Publicar en Chrome Web Store además requiere una tarifa única de registro de desarrollador; [documentación oficial](https://developer.chrome.com/docs/webstore/register).
 
 ## Chunks
 
@@ -138,12 +138,13 @@ Cada chunk termina con verificaciones, diff revisado, resumen y pendientes expl�
 
 ### 7. Deploy a staging
 
-- Crear primero entorno de staging en Render (proveedor elegido).
-- Configurar URL HTTPS, variables secretas, orígenes, host permissions y esquema.
-- Probar build de contenedor, health check, smoke tests de los tres endpoints, reinicio/redeploy y límites del free tier.
-- Confirmar gasto/uso real y comportamiento de cold starts; no asumir que el servicio queda siempre disponible por ser $0.
+- Crear la base PostgreSQL de staging en Neon y guardar la connection string con TLS (`sslmode=require`) como secreto en Render, nunca en el repo ni en el chat; verificar que el rol permita migraciones (tablas, constraints y advisory lock).
+- Crear en Render un web service Docker solo para la API, con health check en `/healthz` y las variables `DATABASE_URL`, `HTTP_ADDR` en el puerto que asigne Render (`0.0.0.0:$PORT`), `CORS_ALLOWED_ORIGINS` y `TRUSTED_PROXY_HOPS` según el proxy de Render (verificar que no permita falsificar `X-Forwarded-For`).
+- Configurar URL HTTPS, orígenes de la extensión y host permissions del build.
+- Probar build de contenedor, health check, smoke tests de los tres endpoints, persistencia entre redeploys, reinicio/redeploy, cold starts combinados de Neon y Render y límites de ambos free tiers.
+- Confirmar gasto/uso real, retención/backups disponibles y comportamiento de cold starts; no asumir que el servicio queda siempre disponible por ser $0.
 
-**Salida:** staging funcional y costo/limitaciones observados.
+**Salida:** staging funcional con Neon + Render y costo/limitaciones observados.
 
 ### 8. Checklist de release y producción
 
