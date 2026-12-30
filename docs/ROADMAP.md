@@ -10,7 +10,7 @@ Lanzar la extensión de Chrome con una comunidad respaldada por un backend real,
 
 - El frontend funciona con el servicio mock y con el adaptador HTTP integrado al backend local; el build de la extensión agrega a `host_permissions` el origen configurado en `VITE_API_BASE_URL`. El backend tiene repositorios en memoria y PostgreSQL; el entrypoint local usa PostgreSQL y el Compose de desarrollo quedó implementado en el chunk 4. GitHub Actions ejecuta las verificaciones del frontend y del backend con PostgreSQL 17. El backend incorpora el hardening de seguridad previo a staging (validación de `Content-Type`, contexto de request, borrado atómico y `TRUSTED_PROXY_HOPS`).
 - Diferencias conocidas de API están anotadas en [`API.md`](API.md): el host HTTPS desplegado, los orígenes de la extensión publicada, el despliegue y los backups siguen pendientes.
-- PostgreSQL está confirmado como la base de datos de producción. Para **staging** el usuario eligió **Neon** para PostgreSQL y **Render** solo para la API; Neon Free tiene scale-to-zero y límites de almacenamiento/cómputo, y Render free duerme, así que sirven para validar el flujo pero no garantizan disponibilidad continua ni backups de producción.
+- PostgreSQL está confirmado como la base de datos de producción. Para **staging y producción** el usuario eligió **Neon** para PostgreSQL y **Render** solo para la API, usando únicamente free tiers porque el proyecto no genera ingresos. Se aceptan scale-to-zero/cold starts, suspensión de instancias free y ausencia de SLA; Neon Free tiene límites de almacenamiento/cómputo y retención limitada de backups. Staging usa una branch de Neon y un web service free aparte en Render.
 - Antes de retomar, ejecutar `git status` y revisar el trabajo local. El usuario confirmó que la eliminación de `backend/docs/TEST_SPEC.md` es intencional. El `backend/main.go` local se integró al chunk 4 con autorización del usuario. **No descartar ni sobrescribir otros cambios locales sin autorización.**
 
 ## Decisiones de infraestructura pendientes
@@ -32,7 +32,7 @@ Investigación de fuentes oficiales a fecha **2026-12-28**. Los límites pueden 
 
 SQLite puede ser adecuado para un sitio de poco tráfico, pero solo con almacenamiento persistente, un proceso/host coordinando la DB y una política de backups. SQLite permite muchas lecturas, pero un solo escritor a la vez. [SQLite: usos apropiados](https://sqlite.org/whentouse.html), [WAL](https://www.sqlite.org/wal.html).
 
-**Proveedor de staging decidido: Neon (PostgreSQL) + Render (API).** La base se aloja en Neon y en Render corre solo el contenedor de la API, sin PostgreSQL de Render. Se usa para validar el flujo desplegado; por scale-to-zero de Neon, suspensión de instancias free de Render y límites/expiración de planes gratuitos, no se asume como proveedor de producción. El proveedor de producción y la estrategia de backups siguen abiertos; si se avanza con Neon/Render en producción habría que evaluar planes pagos y retención de backups. Publicar en Chrome Web Store además requiere una tarifa única de registro de desarrollador; [documentación oficial](https://developer.chrome.com/docs/webstore/register).
+**Proveedor decidido para staging y producción: Neon (PostgreSQL) + Render (API), en free tiers.** La base se aloja en Neon y en Render corre solo el contenedor de la API, sin PostgreSQL de Render. Se acepta que Neon haga scale-to-zero (límites: 1 GB de storage, 100 CU-hours y 5 GB de transferencia según la investigación) y que Render free duerma, sin disponibilidad garantizada. El backup de producción se mitiga con un `pg_dump` periódico y una restauración de prueba, ya que la retención del free tier es limitada; si el proyecto crece o aparecen datos críticos, revisar planes pagos u otro proveedor. Publicar en Chrome Web Store además requiere una tarifa única de registro de desarrollador (no recurrente); [documentación oficial](https://developer.chrome.com/docs/webstore/register).
 
 ## Chunks
 
@@ -148,13 +148,13 @@ Cada chunk termina con verificaciones, diff revisado, resumen y pendientes expl�
 
 ### 8. Checklist de release y producción
 
-- Hacer y restaurar un backup de prueba; definir quién y cómo recupera datos.
-- Confirmar mitigación mínima contra spam y límites de almacenamiento/requests.
-- Revisar logs sin credenciales, alertas de disponibilidad/consumo y respuesta ante DB caída.
+- Hacer y restaurar un backup de prueba con `pg_dump`; documentar quién y cómo recupera datos. Aceptar que el free tier de Neon no garantiza retención de backups.
+- Confirmar mitigación mínima contra spam y límites de almacenamiento/requests (tope de filas si hace falta para no acercarse a 1 GB).
+- Revisar logs sin credenciales y respuesta ante DB caída; monitoreo/alertas solo si no implican costo.
 - Probar manualmente `/colors` en Haxball; el envío sintético no se considera validado solo por tests.
-- Preparar paquete y publicación Chrome Web Store; aceptar conscientemente límites del hosting gratuito o aprobar costo para disponibilidad superior.
+- Preparar paquete y publicación Chrome Web Store (tarifa única) y addons.mozilla.org; aceptar explícitamente cold starts y falta de SLA de los free tiers de Neon y Render.
 
-**Salida:** release solo después de comprobar los flujos críticos y aceptar los riesgos residuales.
+**Salida:** release en free tiers solo después de comprobar los flujos críticos, el backup/restore y aceptar los riesgos residuales (sin ingresos, sin costos recurrentes).
 
 ## Cómo retomar
 
