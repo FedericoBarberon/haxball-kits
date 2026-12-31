@@ -4,7 +4,7 @@ Extensión de Chrome Manifest V3 para crear, guardar, compartir y aplicar config
 
 ## Estado
 
-El frontend permite trabajar con el servicio mock o con el adaptador HTTP; el build de la extensión agrega el origen del API configurado en el manifest. El backend Go implementa GET/POST/DELETE, usa PostgreSQL y tiene configuración por entorno más un Compose local. Todavía faltan el host HTTPS desplegado, la verificación de la extensión publicada, las pruebas manuales en Haxball y el checklist de producción. No desplegarlo públicamente hasta cerrar [`docs/API.md`](docs/API.md).
+El frontend permite trabajar con el servicio mock o con el adaptador HTTP; el build de la extensión agrega el origen del API configurado en el manifest. El backend Go implementa GET/POST/DELETE, usa PostgreSQL y está desplegado en `https://haxball-kits.onrender.com` con Neon Free + Render Free. El flujo listar/publicar/borrar y `/colors` fue probado manualmente en Chrome, Firefox y Haxball; el backup/restore con `pg_dump` quedó verificado (ver [`docs/BACKUP.md`](docs/BACKUP.md)). Faltan la publicación de la extensión con su ID definitivo y algunos puntos del checklist de release en [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Estructura
 
@@ -12,6 +12,7 @@ El frontend permite trabajar con el servicio mock o con el adaptador HTTP; el bu
 - `backend/`: dominio, handlers HTTP y repositorios en memoria y PostgreSQL.
 - `frontend/docs/SPEC.md`: alcance y criterios funcionales/visuales del cliente.
 - `docs/API.md`: contrato objetivo compartido entre frontend y backend.
+- `docs/BACKUP.md`: procedimiento de backup y recuperación de PostgreSQL.
 - `docs/ROADMAP.md`: plan de chunks y decisiones pendientes hasta producción.
 
 ## Requisitos

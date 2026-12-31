@@ -8,9 +8,9 @@ Lanzar la extensión de Chrome con una comunidad respaldada por un backend real,
 
 ## Estado y cuidado del árbol de trabajo
 
-- El frontend funciona con el servicio mock y con el adaptador HTTP integrado al backend local; el build de la extensión agrega a `host_permissions` el origen configurado en `VITE_API_BASE_URL`. El backend tiene repositorios en memoria y PostgreSQL; el entrypoint local usa PostgreSQL y el Compose de desarrollo quedó implementado en el chunk 4. GitHub Actions ejecuta las verificaciones del frontend y del backend con PostgreSQL 17. El backend incorpora el hardening de seguridad previo a staging (validación de `Content-Type`, contexto de request, borrado atómico y `TRUSTED_PROXY_HOPS`).
-- Diferencias conocidas de API están anotadas en [`API.md`](API.md): el host HTTPS desplegado, los orígenes de la extensión publicada, el despliegue y los backups siguen pendientes.
-- PostgreSQL está confirmado como la base de datos de producción. Para **staging y producción** el usuario eligió **Neon** para PostgreSQL y **Render** solo para la API, usando únicamente free tiers porque el proyecto no genera ingresos. Se aceptan scale-to-zero/cold starts, suspensión de instancias free y ausencia de SLA; Neon Free tiene límites de almacenamiento/cómputo y retención limitada de backups. Staging usa una branch de Neon y un web service free aparte en Render.
+- El frontend funciona con el servicio mock y con el adaptador HTTP; el build de la extensión agrega a `host_permissions` el origen configurado en `VITE_API_BASE_URL`. El backend tiene repositorios en memoria y PostgreSQL; el entrypoint local usa PostgreSQL y el Compose de desarrollo quedó implementado en el chunk 4. GitHub Actions ejecuta las verificaciones del frontend y del backend con PostgreSQL 17. El backend incorpora el hardening de seguridad previo a staging (validación de `Content-Type`, contexto de request, borrado atómico, `TRUSTED_PROXY_HOPS`, headers `no-store`/`nosniff` y tope de 10 000 camisetas).
+- Diferencias conocidas de API están anotadas en [`API.md`](API.md): el host HTTPS desplegado es `https://haxball-kits.onrender.com` y el backup/restore quedó documentado en [`BACKUP.md`](BACKUP.md). La extensión publicada con su ID definitivo y el origen de la extensión publicada siguen pendientes.
+- PostgreSQL está confirmado como la base de datos de producción. Para **staging y producción** el usuario eligió **Neon** para PostgreSQL y **Render** solo para la API, usando únicamente free tiers porque el proyecto no genera ingresos. Se aceptan scale-to-zero/cold starts, suspensión de instancias free y ausencia de SLA; Neon Free tiene límites de almacenamiento/cómputo y retención limitada de backups. El usuario decidió promover el mismo servicio de Render y el branch `production` de Neon a producción; si más adelante hace falta staging, se crea una branch de Neon y un web service free aparte en Render.
 - Antes de retomar, ejecutar `git status` y revisar el trabajo local. El usuario confirmó que la eliminación de `backend/docs/TEST_SPEC.md` es intencional. El `backend/main.go` local se integró al chunk 4 con autorización del usuario. **No descartar ni sobrescribir otros cambios locales sin autorización.**
 
 ## Decisiones de infraestructura pendientes
@@ -148,13 +148,29 @@ Cada chunk termina con verificaciones, diff revisado, resumen y pendientes expl�
 
 **Salida:** flujo desplegado con Neon + Render validado de punta a punta en Chrome, Firefox y Haxball; costo/limitaciones observados: cold start de ~14 s tras inactividad y sin SLA en free tiers.
 
-### 8. Checklist de release y producción
+### 8. Checklist de release y producción — en curso
 
-- Hacer y restaurar un backup de prueba con `pg_dump`; documentar quién y cómo recupera datos. Aceptar que el free tier de Neon no garantiza retención de backups.
-- Confirmar mitigación mínima contra spam y límites de almacenamiento/requests (tope de filas si hace falta para no acercarse a 1 GB).
-- Revisar logs sin credenciales y respuesta ante DB caída; monitoreo/alertas solo si no implican costo.
-- Probar manualmente `/colors` en Haxball; el envío sintético no se considera validado solo por tests.
-- Preparar paquete y publicación Chrome Web Store (tarifa única) y addons.mozilla.org; aceptar explícitamente cold starts y falta de SLA de los free tiers de Neon y Render.
+#### 8.1 Hardening de producción — completado (PR #12, merge c33775d)
+
+- [x] Agregar `Cache-Control: no-store` y `X-Content-Type-Options: nosniff` a todas las respuestas (incluidos preflight y `/healthz`).
+- [x] Imponer un tope total de 10 000 camisetas con error `507` y mensaje `CAPACITY` en el frontend; PostgreSQL lo serializa con un advisory lock transaccional.
+- [x] Registrar el contrato actualizado en [`API.md`](API.md) y verificar con tests de backend/frontend y CI (incluido PostgreSQL 17).
+
+#### 8.2 Backup y restauración — verificado (2026-12-31)
+
+- [x] Documentar responsable, frecuencia, comandos y recuperación en [`BACKUP.md`](BACKUP.md). El free tier de Neon no garantiza retención; al momento de la prueba el proyecto tenía 6 horas de historial.
+- [x] Hacer un `pg_dump` del branch `production` con PostgreSQL 18.7 y restaurarlo en una instancia local temporal de PostgreSQL 18 (sin tocar Neon).
+- [x] Verificar migraciones, fila pública existente, arranque del backend contra la base restaurada, `/healthz` `204`, `GET /shirts` y headers; `POST`/`DELETE` de humo sobre la copia.
+- [ ] Repetir el backup antes del release y después de cada cambio de esquema; conservar copias privadas fuera del repo.
+
+#### Pendiente antes de publicar
+
+- [x] Probar manualmente `/colors` en Haxball (verificado en el chunk 7).
+- [ ] Limpiar la camiseta de prueba `Prueba` de la base de producción.
+- [ ] Revisar logs sin credenciales y respuesta ante caída de DB (monitoreo/alertas solo si no implican costo).
+- [ ] Definir el ID de Firefox para AMO y reemplazar `haxball-kits@example.com` en el manifest.
+- [ ] Preparar paquete y publicación Chrome Web Store (tarifa única) y addons.mozilla.org; aceptar explícitamente cold starts y falta de SLA de los free tiers de Neon y Render.
+- [ ] Verificar la extensión publicada con su ID definitivo y repetir el smoke test público después del redeploy con el hardening.
 
 **Salida:** release en free tiers solo después de comprobar los flujos críticos, el backup/restore y aceptar los riesgos residuales (sin ingresos, sin costos recurrentes).
 
