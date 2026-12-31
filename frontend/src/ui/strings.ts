@@ -21,9 +21,13 @@ export const strings = {
     removeCommunity: 'Retirar de la comunidad',
     publishCommunity: 'Publicar en la comunidad',
     delete: 'Borrar camiseta',
+    pendingPublish: 'Publicando…',
+    pendingUnpublish: 'Retirando…',
+    pendingDelete: 'Borrando…',
   },
   viewState: {
     loading: 'Cargando camisetas…',
+    slow: 'El servicio puede tardar unos segundos si estaba inactivo.',
     empty: 'No hay camisetas para mostrar.',
     error: 'No se pudo cargar esta sección.',
   },

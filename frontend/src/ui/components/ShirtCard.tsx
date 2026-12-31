@@ -2,15 +2,24 @@ import type { OwnShirt, Shirt, Team } from '../../domain/shirt'
 import { ShirtPreview } from './ShirtPreview'
 import { strings } from '../strings'
 
+export type ShirtPendingAction = 'publish' | 'unpublish' | 'delete'
+
 interface ShirtCardProps {
   shirt: Shirt | OwnShirt
   isFavorite: boolean
   canDelete?: boolean
   showPublish?: boolean
+  pendingAction?: ShirtPendingAction | null
   onFavorite?: (shirt: Shirt) => void
   onApply?: (shirt: Shirt, team: Team) => void
   onDelete?: (shirt: Shirt | OwnShirt) => void
   onPublish?: (shirt: OwnShirt) => void
+}
+
+const pendingLabels: Record<ShirtPendingAction, string> = {
+  publish: strings.card.pendingPublish,
+  unpublish: strings.card.pendingUnpublish,
+  delete: strings.card.pendingDelete,
 }
 
 function isOwnShirt(shirt: Shirt | OwnShirt): shirt is OwnShirt {
@@ -50,15 +59,17 @@ export function ShirtCard({
   isFavorite,
   canDelete = false,
   showPublish = false,
+  pendingAction = null,
   onFavorite,
   onApply,
   onDelete,
   onPublish,
 }: ShirtCardProps) {
   const ownShirt = isOwnShirt(shirt)
+  const isPending = pendingAction !== null
 
   return (
-    <article className="shirt-card">
+    <article className={`shirt-card${isPending ? ' is-pending' : ''}`} aria-busy={isPending ? true : undefined}>
       <div className="shirt-card-preview">
         <ShirtPreview shirt={shirt} size={64} />
         {onFavorite && (
@@ -67,6 +78,7 @@ export function ShirtCard({
             className={`icon-button favorite-button${isFavorite ? ' is-favorite' : ''}`}
             aria-label={isFavorite ? strings.card.removeFavorite : strings.card.addFavorite}
             aria-pressed={isFavorite}
+            disabled={isPending}
             onClick={() => onFavorite(shirt)}
           >
             <StarIcon filled={isFavorite} />
@@ -78,6 +90,7 @@ export function ShirtCard({
             className={`icon-button publish-button${shirt.published ? ' is-published' : ''}`}
             aria-label={shirt.published ? strings.card.removeCommunity : strings.card.publishCommunity}
             aria-pressed={shirt.published}
+            disabled={isPending}
             onClick={() => onPublish?.(shirt)}
           >
             <PublishIcon published={shirt.published} />
@@ -88,6 +101,7 @@ export function ShirtCard({
             type="button"
             className="icon-button delete-button"
             aria-label={strings.card.delete}
+            disabled={isPending}
             onClick={() => onDelete(shirt)}
           >
             <DeleteIcon />
@@ -96,9 +110,15 @@ export function ShirtCard({
       </div>
       <h2 className="shirt-card-name" title={shirt.name}>{shirt.name}</h2>
       <div className="shirt-card-actions">
-        <button type="button" className="team-button team-button-red" onClick={() => onApply?.(shirt, 'red')}>Red</button>
-        <button type="button" className="team-button team-button-blue" onClick={() => onApply?.(shirt, 'blue')}>Blue</button>
+        <button type="button" className="team-button team-button-red" disabled={isPending} onClick={() => onApply?.(shirt, 'red')}>Red</button>
+        <button type="button" className="team-button team-button-blue" disabled={isPending} onClick={() => onApply?.(shirt, 'blue')}>Blue</button>
       </div>
+      {pendingAction && (
+        <div className="shirt-card-pending" role="status" aria-live="polite">
+          <span className="spinner" aria-hidden="true" />
+          <span>{pendingLabels[pendingAction]}</span>
+        </div>
+      )}
     </article>
   )
 }

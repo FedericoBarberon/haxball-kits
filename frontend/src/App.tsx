@@ -4,7 +4,7 @@ import { applyShirt, createOwnShirt, deleteOwnShirt, publishOwnShirt, setFavorit
 import type { NewShirt, OwnShirt, Shirt, Team } from './domain/shirt'
 import { Pagination } from './ui/components/Pagination'
 import { Logo } from './ui/components/Logo'
-import { ShirtGrid } from './ui/components/ShirtGrid'
+import { ShirtGrid, type PendingShirt } from './ui/components/ShirtGrid'
 import { Toast } from './ui/components/Toast'
 import { ViewState } from './ui/components/ViewState'
 import { useShirtLists, type ListTab } from './ui/hooks/useShirtLists'
@@ -28,6 +28,7 @@ interface AppProps {
 function App({ dependencies }: AppProps) {
   const [activeTab, setActiveTab] = useState<TabId>('myShirts')
   const [toast, setToast] = useState<string | null>(null)
+  const [pendingShirt, setPendingShirt] = useState<PendingShirt | null>(null)
   const [confirmation, setConfirmation] = useState<{ message: string; action: () => Promise<void> } | null>(null)
   const list = useShirtLists(
     listTabs.includes(activeTab as ListTab) ? activeTab as ListTab : 'myShirts',
@@ -65,8 +66,13 @@ function App({ dependencies }: AppProps) {
     setConfirmation({
       message: strings.feedback.deleteConfirm,
       action: async () => {
-        await deleteOwnShirt(dependencies.shirts, dependencies.favorites, dependencies.community, shirt.id)
-        setToast(strings.feedback.deleted)
+        setPendingShirt({ shirtId: shirt.id, action: 'delete' })
+        try {
+          await deleteOwnShirt(dependencies.shirts, dependencies.favorites, dependencies.community, shirt.id)
+          setToast(strings.feedback.deleted)
+        } finally {
+          setPendingShirt(null)
+        }
         list.reload()
       },
     })
@@ -74,15 +80,21 @@ function App({ dependencies }: AppProps) {
 
   const handlePublish = async (shirt: OwnShirt) => {
     const confirmation = shirt.published ? strings.feedback.unpublishConfirm : strings.feedback.publishConfirm
+    const action = shirt.published ? 'unpublish' : 'publish'
     setConfirmation({
       message: confirmation,
       action: async () => {
-        if (shirt.published) {
-          await unpublishOwnShirt(dependencies.shirts, dependencies.community, shirt.id)
-          setToast(strings.feedback.unpublished)
-        } else {
-          await publishOwnShirt(dependencies.shirts, dependencies.community, shirt.id)
-          setToast(strings.feedback.published)
+        setPendingShirt({ shirtId: shirt.id, action })
+        try {
+          if (shirt.published) {
+            await unpublishOwnShirt(dependencies.shirts, dependencies.community, shirt.id)
+            setToast(strings.feedback.unpublished)
+          } else {
+            await publishOwnShirt(dependencies.shirts, dependencies.community, shirt.id)
+            setToast(strings.feedback.published)
+          }
+        } finally {
+          setPendingShirt(null)
         }
         list.reload()
       },
@@ -127,6 +139,7 @@ function App({ dependencies }: AppProps) {
             favoriteIds={favoriteIds}
             ownIds={ownIds}
             publishedCards={tab === 'myShirts'}
+            pendingShirt={pendingShirt}
             onFavorite={handleFavorite}
             onApply={handleApply}
             onDelete={handleDelete}
