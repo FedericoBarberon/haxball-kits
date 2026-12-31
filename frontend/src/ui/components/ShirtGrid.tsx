@@ -1,11 +1,17 @@
 import type { OwnShirt, Shirt, Team } from '../../domain/shirt'
-import { ShirtCard } from './ShirtCard'
+import { ShirtCard, type ShirtPendingAction } from './ShirtCard'
+
+export interface PendingShirt {
+  shirtId: string
+  action: ShirtPendingAction
+}
 
 interface ShirtGridProps {
   shirts: Array<Shirt | OwnShirt>
   favoriteIds?: ReadonlySet<string>
   ownIds?: ReadonlySet<string>
   publishedCards?: boolean
+  pendingShirt?: PendingShirt | null
   onFavorite?: (shirt: Shirt) => void
   onApply?: (shirt: Shirt, team: Team) => void
   onDelete?: (shirt: Shirt | OwnShirt) => void
@@ -17,6 +23,7 @@ export function ShirtGrid({
   favoriteIds = new Set<string>(),
   ownIds = new Set<string>(),
   publishedCards = false,
+  pendingShirt = null,
   onFavorite,
   onApply,
   onDelete,
@@ -31,6 +38,7 @@ export function ShirtGrid({
             isFavorite={favoriteIds.has(shirt.id)}
             canDelete={ownIds.has(shirt.id)}
             showPublish={publishedCards}
+            pendingAction={pendingShirt?.shirtId === shirt.id ? pendingShirt.action : null}
             onFavorite={onFavorite}
             onApply={onApply}
             onDelete={onDelete}

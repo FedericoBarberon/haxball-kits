@@ -470,6 +470,37 @@ button:focus-visible,
   background: var(--surface);
 }
 
+.shirt-card.is-pending {
+  overflow: hidden;
+}
+
+.shirt-card-pending {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px;
+  border-radius: var(--radius-card);
+  color: var(--text);
+  background: rgb(29 35 45 / 88%);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  border: 2px solid var(--border);
+  border-top-color: var(--blue);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
 .shirt-card-preview {
   position: relative;
   display: flex;
@@ -497,8 +528,10 @@ button:focus-visible,
   color: var(--fav);
 }
 
-.icon-button:disabled {
+.icon-button:disabled,
+.team-button:disabled {
   cursor: default;
+  opacity: 0.45;
 }
 
 .icon-button svg {
@@ -635,6 +668,11 @@ button:focus-visible,
   margin: 0;
 }
 
+.view-state-hint {
+  max-width: 230px;
+  font-size: 11px;
+}
+
 .skeleton-preview {
   width: 64px;
   height: 64px;
@@ -680,4 +718,8 @@ button:focus-visible,
 @keyframes skeleton-shimmer {
   from { background-position: 100% 0; }
   to { background-position: -100% 0; }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
 }
