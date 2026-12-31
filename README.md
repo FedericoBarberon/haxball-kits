@@ -13,6 +13,7 @@ El frontend permite trabajar con el servicio mock o con el adaptador HTTP; el bu
 - `frontend/docs/SPEC.md`: alcance y criterios funcionales/visuales del cliente.
 - `docs/API.md`: contrato objetivo compartido entre frontend y backend.
 - `docs/BACKUP.md`: procedimiento de backup y recuperación de PostgreSQL.
+- `docs/PRIVACY.md`: política de privacidad de la extensión.
 - `docs/ROADMAP.md`: plan de chunks y decisiones pendientes hasta producción.
 
 ## Requisitos
