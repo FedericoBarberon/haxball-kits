@@ -36,6 +36,20 @@ El mismo build incluye `browser_specific_settings.gecko` en el manifest y el pop
 1. Ejecutar el build con las mismas variables que para Chrome.
 2. Abrir `about:debugging#/runtime/this-firefox`, elegir **Cargar complemento temporal** y seleccionar el `manifest.json` de la salida del build.
 3. Si Firefox bloquea las llamadas al API por CORS, agregar el origen `moz-extension://<uuid>` a `CORS_ALLOWED_ORIGINS` del backend. El UUID se obtiene en la consola del popup (`location.origin`); en complementos temporales puede cambiar entre sesiones.
-4. El `browser_specific_settings.gecko.id` de `public/manifest.json` es un identificador de ejemplo: reemplazarlo antes de publicar en addons.mozilla.org, ya que no debe cambiarse después de publicado.
+4. El `browser_specific_settings.gecko.id` de `public/manifest.json` es `{a2de0614-5bc4-4f81-98eb-bf6823e967c5}`. Es el ID definitivo para addons.mozilla.org y no debe cambiarse después de publicado.
+
+## Paquete de producción
+
+Compilar con la URL HTTPS desplegada y empaquetar el contenido de la salida sin la carpeta contenedora:
+
+```sh
+VITE_COMMUNITY_BACKEND=http \
+VITE_API_BASE_URL=https://haxball-kits.onrender.com \
+npx vite build --outDir /tmp/haxball-kits-extension --emptyOutDir
+
+(cd /tmp/haxball-kits-extension && zip -r /tmp/haxball-kits-0.1.0.zip .)
+```
+
+El ZIP debe tener `manifest.json` en la raíz e incluir `https://haxball-kits.onrender.com/*` en `host_permissions`. No usar un build con `http://` local para publicar.
 
 El envío del comando dentro del juego debe validarse manualmente en Haxball; un test de mocks no confirma que la UI real del juego acepte los eventos simulados.
