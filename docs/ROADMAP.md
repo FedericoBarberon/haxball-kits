@@ -170,6 +170,7 @@ Cada chunk termina con verificaciones, diff revisado, resumen y pendientes expl�
 - [ ] Revisar logs sin credenciales y respuesta ante caída de DB (monitoreo/alertas solo si no implican costo).
 - [x] Definir el ID de Firefox para AMO: `{a2de0614-5bc4-4f81-98eb-bf6823e967c5}` en `frontend/public/manifest.json`.
 - [x] Preparar el paquete de producción con `VITE_API_BASE_URL=https://haxball-kits.onrender.com`, manifest con el ID definitivo de Firefox y ZIP raíz verificado (`manifest.json`, `host_permissions` HTTPS y sin hosts locales).
+- [x] Publicar la política de privacidad en [`PRIVACY.md`](PRIVACY.md).
 - [ ] Probar manualmente el paquete y publicar en Chrome Web Store (tarifa única) y addons.mozilla.org; aceptar explícitamente cold starts y falta de SLA de los free tiers de Neon y Render.
 - [ ] Verificar la extensión publicada con su ID definitivo y repetir el smoke test público después del redeploy con el hardening.
 
