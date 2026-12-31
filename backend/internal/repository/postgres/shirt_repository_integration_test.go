@@ -158,8 +158,11 @@ func TestMigrate_IsIdempotent(t *testing.T) {
 
 func TestShirtRepository_CapacityLimit(t *testing.T) {
 	db := newIsolatedSchemaDatabase(t)
-	repo := postgres.NewShirtRepositoryWithMaxShirts(db, 2)
 	ctx := context.Background()
+	if err := postgres.Migrate(ctx, db); err != nil {
+		t.Fatalf("migrate isolated capacity schema: %v", err)
+	}
+	repo := postgres.NewShirtRepositoryWithMaxShirts(db, 2)
 	createdAt := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	makeShirt := func(id string) domain.Shirt {
 		return domain.Shirt{
