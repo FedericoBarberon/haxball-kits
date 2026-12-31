@@ -62,12 +62,9 @@ button:focus-visible,
 }
 
 .logo-mark {
-  width: 24px;
-  height: 24px;
-  fill: none;
-  stroke: var(--blue);
-  stroke-linecap: round;
-  stroke-width: 2;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
 }
 
 .tabs {
