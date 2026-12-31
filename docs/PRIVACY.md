@@ -6,7 +6,7 @@ Haxball Kits es una extensión de navegador para Chrome y Firefox que permite cr
 
 ## Responsable y contacto
 
-Federico Barberon — `jfedericobarberonj@gmail.com`
+Federico Joaquín Barberón — `jfedericobarberonj@gmail.com`
 
 ## Datos que se guardan localmente
 
