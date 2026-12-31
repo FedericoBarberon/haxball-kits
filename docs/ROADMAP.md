@@ -136,15 +136,17 @@ Cada chunk termina con verificaciones, diff revisado, resumen y pendientes expl�
 
 **Salida:** el mismo build puede cargarse como extensión temporal en Firefox y la API acepta su origen de extensión en CORS.
 
-### 7. Deploy a staging
+### 7. Deploy a staging — completado
 
-- Crear la base PostgreSQL de staging en Neon y guardar la connection string con TLS (`sslmode=require`) como secreto en Render, nunca en el repo ni en el chat; verificar que el rol permita migraciones (tablas, constraints y advisory lock).
-- Crear en Render un web service Docker solo para la API, con health check en `/healthz` y las variables `DATABASE_URL`, `HTTP_ADDR` en el puerto que asigne Render (`0.0.0.0:$PORT`), `CORS_ALLOWED_ORIGINS` y `TRUSTED_PROXY_HOPS` según el proxy de Render (verificar que no permita falsificar `X-Forwarded-For`).
-- Configurar URL HTTPS, orígenes de la extensión y host permissions del build.
-- Probar build de contenedor, health check, smoke tests de los tres endpoints, persistencia entre redeploys, reinicio/redeploy, cold starts combinados de Neon y Render y límites de ambos free tiers.
-- Confirmar gasto/uso real, retención/backups disponibles y comportamiento de cold starts; no asumir que el servicio queda siempre disponible por ser $0.
+- [x] Crear la base PostgreSQL en Neon y guardar la connection string con TLS (`sslmode=require`) como secreto en Render; el rol aplicó las migraciones (tablas, constraints y advisory lock).
+- [x] Crear en Render un web service Docker solo para la API (root directory `backend`), con health check `/healthz`, `HTTP_ADDR=0.0.0.0:10000`, `CORS_ALLOWED_ORIGINS` y `TRUSTED_PROXY_HOPS=1`.
+- [x] Configurar URL HTTPS `https://haxball-kits.onrender.com` y build de la extensión con `host_permissions` para esa URL.
+- [x] Probar health check, smoke tests de los tres endpoints, CRUD manual desde Chrome y Firefox, `/colors` en Haxball, persistencia entre redeploys y cold start.
+- [x] Verificar `TRUSTED_PROXY_HOPS=1` contra el proxy de Render: un `X-Forwarded-For` falsificado no crea cupos nuevos y el `429` aparece al agotarse el límite por la IP real.
 
-**Salida:** staging funcional con Neon + Render y costo/limitaciones observados.
+**Verificación:** smoke HTTP contra `https://haxball-kits.onrender.com`: `/healthz` `204`, `GET` inicial vacío, preflight CORS permitido con headers y rechazado sin `Access-Control-Allow-Origin`, `POST` sin `Content-Type` `415`, `POST` válido `201`, `GET` con DTO público sin token/hash, `DELETE` con token incorrecto `403`, correcto `204`, repetido `404`. Publicar/listar/borrar probado manualmente en Chrome y Firefox; `/colors` probado manualmente en Haxball. La camiseta de prueba persistió tras un redeploy de Render y tras 17 minutos de inactividad el primer `GET /shirts` tardó 14,15 s (cold start de Render + Neon) contra 0,51 s y 0,40 s en caliente. Los tests de integración con `TEST_DATABASE_URL` no funcionan contra Neon porque no aplica el `search_path` de `RuntimeParams` usado para aislar esquemas; siguen ejecutándose contra PostgreSQL local/CI y no deben correr contra el branch con datos reales. El deploy actual usa un solo servicio de Render y el branch `production` de Neon, funcionando como staging; queda pendiente decidir si antes del release se crea un entorno staging separado (branch + servicio free) o se promueve este mismo servicio a producción y se limpia la camiseta de prueba.
+
+**Salida:** flujo desplegado con Neon + Render validado de punta a punta en Chrome, Firefox y Haxball; costo/limitaciones observados: cold start de ~14 s tras inactividad y sin SLA en free tiers.
 
 ### 8. Checklist de release y producción
 
