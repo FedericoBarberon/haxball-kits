@@ -12,13 +12,20 @@ import (
 	"haxball-kits/internal/repository"
 )
 
+const shirtCapacityLockID int64 = 723841905238
+
 type ShirtRepository struct {
-	db *sql.DB
+	db        *sql.DB
+	maxShirts int
 }
 
 // NewShirtRepository returns a PostgreSQL-backed implementation of ShirtRepository.
 func NewShirtRepository(db *sql.DB) *ShirtRepository {
-	return &ShirtRepository{db: db}
+	return NewShirtRepositoryWithMaxShirts(db, repository.MaxShirts)
+}
+
+func NewShirtRepositoryWithMaxShirts(db *sql.DB, maxShirts int) *ShirtRepository {
+	return &ShirtRepository{db: db, maxShirts: maxShirts}
 }
 
 func (r *ShirtRepository) List(ctx context.Context, page, pageSize int) ([]domain.Shirt, error) {
@@ -66,7 +73,32 @@ func (r *ShirtRepository) Create(ctx context.Context, shirt domain.Shirt) error 
 		return unknownError("encode shirt colors", err)
 	}
 
-	result, err := r.db.ExecContext(ctx, `
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return unknownError("begin create shirt", err)
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock($1)", shirtCapacityLockID); err != nil {
+		return unknownError("lock shirt capacity", err)
+	}
+
+	var total int64
+	if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM shirts").Scan(&total); err != nil {
+		return unknownError("count shirts for capacity", err)
+	}
+	if total >= int64(r.maxShirts) {
+		var exists bool
+		if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM shirts WHERE id = $1)", shirt.ID).Scan(&exists); err != nil {
+			return unknownError("check shirt id at capacity", err)
+		}
+		if exists {
+			return repository.ErrAlreadyExists
+		}
+		return repository.ErrCapacityExceeded
+	}
+
+	result, err := tx.ExecContext(ctx, `
 		INSERT INTO shirts (id, name, angle, text_color, colors, created_at, owner_token_hash)
 		VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7)
 		ON CONFLICT (id) DO NOTHING`,
@@ -88,6 +120,9 @@ func (r *ShirtRepository) Create(ctx context.Context, shirt domain.Shirt) error 
 	}
 	if rowsAffected == 0 {
 		return repository.ErrAlreadyExists
+	}
+	if err := tx.Commit(); err != nil {
+		return unknownError("commit created shirt", err)
 	}
 	return nil
 }

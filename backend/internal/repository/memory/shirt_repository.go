@@ -10,11 +10,16 @@ import (
 )
 
 type ShirtRepository struct {
-	shirts []domain.Shirt
+	shirts    []domain.Shirt
+	maxShirts int
 }
 
 func NewShirtRepository() repository.ShirtRepository {
-	return &ShirtRepository{}
+	return NewShirtRepositoryWithMaxShirts(repository.MaxShirts)
+}
+
+func NewShirtRepositoryWithMaxShirts(maxShirts int) repository.ShirtRepository {
+	return &ShirtRepository{maxShirts: maxShirts}
 }
 
 func (r *ShirtRepository) List(_ context.Context, page, pageSize int) ([]domain.Shirt, error) {
@@ -37,6 +42,9 @@ func (r *ShirtRepository) Create(_ context.Context, s domain.Shirt) error {
 
 	if i != -1 {
 		return repository.ErrAlreadyExists
+	}
+	if len(r.shirts) >= r.maxShirts {
+		return repository.ErrCapacityExceeded
 	}
 
 	i = sort.Search(len(r.shirts), func(i int) bool {

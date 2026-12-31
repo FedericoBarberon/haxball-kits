@@ -73,7 +73,7 @@ func run(ctx context.Context, getenv func(string) string) error {
 
 	server := &http.Server{
 		Addr:              cfg.httpAddr,
-		Handler:           httpapi.NewCORSHandler(mux, cfg.corsAllowedOrigins),
+		Handler:           httpapi.NewSecurityHeadersHandler(httpapi.NewCORSHandler(mux, cfg.corsAllowedOrigins)),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

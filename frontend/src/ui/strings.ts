@@ -74,6 +74,7 @@ export const strings = {
     NOT_FOUND: 'No se encontró la camiseta solicitada.',
     CONFLICT: 'La camiseta ya existe en la comunidad.',
     RATE_LIMITED: 'Demasiados intentos. Esperá un momento y volvé a intentar.',
+    CAPACITY: 'La comunidad alcanzó el límite de camisetas guardadas.',
     STORAGE: 'No se pudo acceder al almacenamiento local.',
     GAME: 'No se pudo aplicar la camiseta en Haxball.',
     UNKNOWN: 'Ocurrió un error inesperado.',

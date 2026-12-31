@@ -447,6 +447,17 @@ func TestCreateShirt_AlreadyExistingIDReturnsConflict(t *testing.T) {
 	}
 }
 
+func TestCreateShirt_CapacityExceededReturnsInsufficientStorage(t *testing.T) {
+	repo := &createShirtFakeRepository{createErr: repository.ErrCapacityExceeded}
+	handler := newCreateShirtHandler(repo)
+	request := newCreateRequest(strings.NewReader(validCreateShirtJSON()))
+	response := httptest.NewRecorder()
+
+	handler.CreateShirt(response, request)
+
+	assertErrorResponse(t, response, http.StatusInsufficientStorage)
+}
+
 func TestCreateShirt_UnknownRepositoryErrorReturnsInternalServerError(t *testing.T) {
 	const internalMessage = "database connection details"
 	repo := &createShirtFakeRepository{createErr: errors.New(internalMessage)}
