@@ -60,6 +60,8 @@ function errorCodeFromStatus(status: number): AppErrorCode {
       return 'CONFLICT'
     case 429:
       return 'RATE_LIMITED'
+    case 507:
+      return 'CAPACITY'
     default:
       return 'NETWORK'
   }

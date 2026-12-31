@@ -15,10 +15,14 @@ type ShirtRepository interface {
 	DeleteOwned(ctx context.Context, id, ownerTokenHash string) error
 }
 
+// MaxShirts bounds total storage so a free-tier database cannot grow without limit.
+const MaxShirts = 10000
+
 var (
-	ErrNotFound      = errors.New("Shirt not found")
-	ErrAlreadyExists = errors.New("Shirt already exists")
-	ErrNotOwner      = errors.New("Shirt is not owned by the provided token")
+	ErrNotFound         = errors.New("Shirt not found")
+	ErrAlreadyExists    = errors.New("Shirt already exists")
+	ErrNotOwner         = errors.New("Shirt is not owned by the provided token")
+	ErrCapacityExceeded = errors.New("Shirt capacity exceeded")
 )
 
 type UnknownError struct {

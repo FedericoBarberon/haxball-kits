@@ -104,6 +104,8 @@ func (h *ShirtHandler) CreateShirt(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if errors.Is(err, repository.ErrAlreadyExists) {
 			setResponse(w, http.StatusConflict, newApiError("id already exists").toJSON())
+		} else if errors.Is(err, repository.ErrCapacityExceeded) {
+			setResponse(w, http.StatusInsufficientStorage, newApiError("community shirt capacity limit reached").toJSON())
 		} else {
 			logInternalError("create shirt", err)
 			setResponse(w, http.StatusInternalServerError, newApiError("internal server error").toJSON())

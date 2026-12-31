@@ -154,6 +154,7 @@ describe('infrastructure adapters', () => {
     [415, 'INVALID_INPUT'],
     [429, 'RATE_LIMITED'],
     [500, 'NETWORK'],
+    [507, 'CAPACITY'],
   ] as const)('maps HTTP %i responses to %s', async (status, code) => {
     const service = new HttpCommunityService('https://api.example', async () => new Response(
       JSON.stringify({ error: 'request failed' }),
